@@ -1,0 +1,22 @@
+[project]
+name = "forenzo"
+version = "0.0.1"
+description = "Nostr desktop client"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pyside6-essentials~=6.12.1",
+    "nostr-sdk==0.45.2",
+    "qasync~=0.28.0",
+]
+
+[project.scripts]
+forenzo = "forenzo.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pyinstaller~=6.22",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
