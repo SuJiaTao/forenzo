@@ -22,8 +22,8 @@ _log = logging.getLogger(__name__)
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run ruff and basedpyright.")
-    parser.add_argument("--fix", action="store_true", help="apply ruff fixes and formatting")
-    fix: bool = parser.parse_args().fix
+    parser.add_argument("--and-fix", action="store_true", help="apply ruff fixes and formatting")
+    fix: bool = parser.parse_args().and_fix
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     failed = [step for step in (_FIX_STEPS if fix else _CHECK_STEPS) if not _run(step)]
     for step in failed:
