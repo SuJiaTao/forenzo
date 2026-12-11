@@ -15,9 +15,13 @@ forenzo = "forenzo.__main__:main"
 [dependency-groups]
 dev = [
     "basedpyright~=1.40.2",
+    "numpy~=2.5.5",
     "pyinstaller~=6.22",
     "ruff~=0.17.7",
 ]
+
+[tool.ruff]
+line-length = 150
 
 [tool.ruff.lint]
 select = [

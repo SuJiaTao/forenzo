@@ -1,6 +1,7 @@
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
-from tools.crawler.shared.model import ListKind, RelayUrl
+from tools.crawler.shared.model import CrawlEvent, ListKind, RelayUrl
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,3 +22,6 @@ class RelayList:
     kind: ListKind
     urls: tuple[RelayUrl, ...]
     original_count: int
+
+
+type CrawlFn = Callable[[CrawlConfig], AsyncIterator[CrawlEvent]]
