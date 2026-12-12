@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import time
 from dataclasses import dataclass
 
@@ -13,9 +14,10 @@ class _HostState:
 
 
 class HostScheduler:
-    def __init__(self, min_interval_s: float, base_backoff_s: float) -> None:
+    def __init__(self, min_interval_s: float, base_backoff_s: float, interrupt: asyncio.Event) -> None:
         self._min_interval_s = min_interval_s
         self._base_backoff_s = base_backoff_s
+        self._interrupt = interrupt
         self._hosts: dict[str, _HostState] = {}
 
     async def wait_for_host_slot(self, url: RelayUrl) -> None:
@@ -23,7 +25,8 @@ class HostScheduler:
         now = time.monotonic()
         slot = max(now, state.next_allowed)
         state.next_allowed = slot + self._min_interval_s
-        await asyncio.sleep(slot - now)
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self._interrupt.wait(), slot - now)
 
     def record_host_success(self, url: RelayUrl) -> None:
         self._get_host_state(url).failures = 0

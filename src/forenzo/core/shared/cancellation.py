@@ -9,6 +9,7 @@ class CancelToken:
         self._lock = threading.Lock()
         self._soft_requested = threading.Event()
         self._hard_requested = False
+        self._soft_callbacks: list[tuple[asyncio.AbstractEventLoop, Callable[[], object]]] = []
         self._loop: asyncio.AbstractEventLoop | None = None
         self._task: asyncio.Task[object] | None = None
 
@@ -17,10 +18,23 @@ class CancelToken:
         return self._soft_requested.is_set()
 
     def request_soft_cancel(self) -> None:
-        self._soft_requested.set()
+        with self._lock:
+            self._soft_requested.set()
+            callbacks, self._soft_callbacks = self._soft_callbacks, []
+        for loop, callback in callbacks:
+            with contextlib.suppress(RuntimeError):
+                loop.call_soon_threadsafe(callback)
+
+    def add_soft_cancel_callback(self, callback: Callable[[], object]) -> None:
+        loop = asyncio.get_running_loop()
+        with self._lock:
+            if not self._soft_requested.is_set():
+                self._soft_callbacks.append((loop, callback))
+                return
+        loop.call_soon(callback)
 
     def request_hard_cancel(self) -> None:
-        self._soft_requested.set()
+        self.request_soft_cancel()
         with self._lock:
             self._hard_requested = True
             if self._loop is not None and self._task is not None:

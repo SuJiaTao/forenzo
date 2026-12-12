@@ -11,8 +11,8 @@ PAGE_TIMEOUT_S: Final = 3.0
 NIP11_TIMEOUT_S: Final = 3.0
 MIN_INTERVAL_S: Final = 1.0
 BASE_BACKOFF_S: Final = 1.0
-MAX_RETRIES: Final = 4
-MAX_CONNECT_RETRIES: Final = 1
+MAX_RETRIES: Final = 2
+MAX_TIMEOUT_RETRIES: Final = 1
 WORKERS: Final = 10
 
 DEFAULT_PORTS: Final = {"ws": 80, "wss": 443}

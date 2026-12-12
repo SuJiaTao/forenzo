@@ -6,9 +6,9 @@ from forenzo.core.directory.crawler.constants import (
     BASE_BACKOFF_S,
     CONNECT_TIMEOUT_S,
     LIST_PAGE_SIZE,
-    MAX_CONNECT_RETRIES,
     MAX_PAGES_PER_RELAY,
     MAX_RETRIES,
+    MAX_TIMEOUT_RETRIES,
     MIN_INTERVAL_S,
     NIP11_TIMEOUT_S,
     NODE_CAP,
@@ -51,7 +51,7 @@ def build_default_config() -> CrawlConfig:
         min_interval_s=MIN_INTERVAL_S,
         base_backoff_s=BASE_BACKOFF_S,
         max_retries=MAX_RETRIES,
-        max_connect_retries=MAX_CONNECT_RETRIES,
+        max_timeout_retries=MAX_TIMEOUT_RETRIES,
         workers=WORKERS,
     )
 
@@ -96,7 +96,9 @@ class _CrawlRun:
         self._token = token
         self._goal_reached = False
         self._aborted = 0
-        self._scheduler = HostScheduler(config.min_interval_s, config.base_backoff_s)
+        self._stopping = asyncio.Event()
+        token.add_soft_cancel_callback(self._stopping.set)
+        self._scheduler = HostScheduler(config.min_interval_s, config.base_backoff_s, self._stopping)
         self._seen: set[RelayUrl] = set()
         self._dropped: set[RelayUrl] = set()
         self._pending: asyncio.Queue[NodeDiscovered] = asyncio.Queue()
@@ -177,27 +179,31 @@ class _CrawlRun:
         self._events.put_nowait(event)
         if not self._goal_reached and self._should_stop(event):
             self._goal_reached = True
+            self._stopping.set()
             _log.info("crawl goal reached")
 
     async def _crawl_relay_lists(self, node: NodeDiscovered) -> tuple[ListFetch, bool]:
         async with open_relay_list_reader(node.url) as reader:
             attempts, error = await self._connect_to_relay_with_retries(node.url, reader)
             if error is not None:
-                return _build_failed_list_fetch(0, attempts, error), reader.auth_challenged
+                return self._build_failed_list_fetch(0, attempts, error), reader.auth_challenged
             return await self._page_relay_lists(node, reader, attempts), reader.auth_challenged
 
     async def _connect_to_relay_with_retries(self, url: RelayUrl, reader: RelayListReader) -> tuple[int, str | None]:
         attempt = 1
+        await self._scheduler.wait_for_host_slot(url)
         while True:
-            await self._scheduler.wait_for_host_slot(url)
             error = await reader.connect_to_relay(self._config.connect_timeout_s)
             if error is None:
                 return attempt, None
-            retries = self._config.max_connect_retries if error == TIMEOUT_REASON else self._config.max_retries
+            retries = self._select_retry_limit(error)
             if not is_transient_error(error) or attempt > retries:
                 return attempt, error
             self._scheduler.record_host_failure(url)
             _log.info("%s: connect %s, retrying (retry %d/%d)", url, error, attempt, retries)
+            await self._scheduler.wait_for_host_slot(url)
+            if self.is_stopping:
+                return attempt, error
             attempt += 1
 
     async def _page_relay_lists(self, node: NodeDiscovered, reader: RelayListReader, attempts: int) -> ListFetch:
@@ -216,7 +222,7 @@ class _CrawlRun:
             discovered = [self.discover_relay(url, node.depth + 1, node.url, relay_list.kind) for relay_list in new_lists for url in relay_list.urls]
             dry_pages = 0 if any(discovered) else dry_pages + 1
             if page.error is not None:
-                return _build_failed_list_fetch(len(seen_ids), attempts, page.error)
+                return self._build_failed_list_fetch(len(seen_ids), attempts, page.error)
             if not new_ids:
                 _log.info("%s: exhausted after %d events", node.url, len(seen_ids))
                 return ListFetch(FetchStatus.OK, len(seen_ids), attempts, None)
@@ -229,21 +235,30 @@ class _CrawlRun:
 
     async def _fetch_relay_list_page_with_retries(self, url: RelayUrl, reader: RelayListReader, until: int | None) -> tuple[ListPage, int]:
         attempt = 1
+        await self._scheduler.wait_for_host_slot(url)
         while True:
-            await self._scheduler.wait_for_host_slot(url)
             page = await reader.fetch_relay_list_page(until, self._config.list_page_size, self._config.page_timeout_s)
             if page.error is None:
                 self._scheduler.record_host_success(url)
                 return page, attempt
-            if page.event_ids or not is_transient_error(page.error) or attempt > self._config.max_retries:
+            retries = self._select_retry_limit(page.error)
+            if page.event_ids or not is_transient_error(page.error) or attempt > retries:
                 return page, attempt
             self._scheduler.record_host_failure(url)
-            _log.info("%s: page %s, retrying (retry %d/%d)", url, page.error, attempt, self._config.max_retries)
+            _log.info("%s: page %s, retrying (retry %d/%d)", url, page.error, attempt, retries)
+            await self._scheduler.wait_for_host_slot(url)
+            if self.is_stopping:
+                return page, attempt
             attempt += 1
 
+    def _select_retry_limit(self, error: str) -> int:
+        return self._config.max_timeout_retries if error == TIMEOUT_REASON else self._config.max_retries
 
-def _build_failed_list_fetch(event_count: int, attempts: int, error: str) -> ListFetch:
-    if event_count:
-        return ListFetch(FetchStatus.PARTIAL, event_count, attempts, error)
-    status = FetchStatus.GAVE_UP if is_transient_error(error) else FetchStatus.REFUSED
-    return ListFetch(status, 0, attempts, error)
+    def _build_failed_list_fetch(self, event_count: int, attempts: int, error: str) -> ListFetch:
+        transient = is_transient_error(error)
+        if transient and self.is_stopping:
+            return ListFetch(FetchStatus.STOPPED, event_count, attempts, error)
+        if event_count:
+            return ListFetch(FetchStatus.PARTIAL, event_count, attempts, error)
+        status = FetchStatus.GAVE_UP if transient else FetchStatus.REFUSED
+        return ListFetch(status, 0, attempts, error)

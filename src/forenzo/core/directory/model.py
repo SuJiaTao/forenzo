@@ -151,7 +151,7 @@ class CrawlConfig:
     min_interval_s: float
     base_backoff_s: float
     max_retries: int
-    max_connect_retries: int
+    max_timeout_retries: int
     workers: int
 
 
