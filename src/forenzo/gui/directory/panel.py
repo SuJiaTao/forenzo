@@ -20,7 +20,6 @@ from forenzo.gui.directory.constants import (
     FILTER_BOX_WIDTH,
     FILTER_PLACEHOLDER_TEXT,
     FORCE_STOP_BUTTON_TEXT,
-    LOGGER_NAME,
     OLDEST_FIRST_VERDICTS,
     REFRESH_CONFIG_BUILDERS,
     START_BUTTON_TEXT,
@@ -33,6 +32,8 @@ from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
 from forenzo.gui.directory.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
 from forenzo.gui.directory.shared.flat_combo_box import FlatComboBox
+
+_log = logging.getLogger(__name__)
 
 
 class _RefreshBridge(QObject):
@@ -136,7 +137,7 @@ class DirectoryPanel(QWidget):
         self._flush_timer.stop()
         self._flush_relay_records()
         if (error := future.exception()) is not None:
-            logging.getLogger(LOGGER_NAME).error("refresh failed", exc_info=error)
+            _log.error("refresh failed", exc_info=error)
         self._set_refresh_controls(running=False)
 
     def _clear_relay_directory(self) -> None:
@@ -145,7 +146,7 @@ class DirectoryPanel(QWidget):
         try:
             clear_relay_directory(resolve_directory_database_path(), self._directory)
         except RelayStoreBusyError:
-            logging.getLogger(LOGGER_NAME).warning("relay directory is busy, stop the refresh first")
+            _log.warning("relay directory is busy, stop the refresh first")
             return
         for model in self._models.values():
             model.reload_relay_urls()
