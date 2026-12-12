@@ -8,7 +8,9 @@ from PySide6.QtWidgets import QMainWindow, QSplitter, QTabWidget
 from forenzo.core.directory.relay_directory import load_relay_directory
 from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.directory.usability import build_default_usability_rules
-from forenzo.gui.directory.constants import (
+from forenzo.gui.directory.panel import DirectoryPanel
+from forenzo.gui.events.panel import EventPanel
+from forenzo.gui.host.constants import (
     EVENTS_TAB_TITLE,
     LOG_MAX_HEIGHT_FRACTION,
     LOGGER_NAME,
@@ -17,10 +19,8 @@ from forenzo.gui.directory.constants import (
     WINDOW_SCREEN_FRACTION,
     WINDOW_TITLE,
 )
-from forenzo.gui.directory.log_panel.panel import LogPanel
-from forenzo.gui.directory.panel import DirectoryPanel
-from forenzo.gui.directory.shared.constants import LAYOUT_GAP
-from forenzo.gui.events.panel import EventPanel
+from forenzo.gui.host.log_panel.panel import LogPanel
+from forenzo.gui.shared.constants import LAYOUT_GAP
 
 
 class DirectoryHostWindow(QMainWindow):

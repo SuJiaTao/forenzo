@@ -4,7 +4,7 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPolygonF
 from PySide6.QtWidgets import QComboBox
 
-from forenzo.gui.directory.shared.constants import (
+from forenzo.gui.shared.constants import (
     COMBO_ARROW_HEIGHT,
     COMBO_ARROW_WIDTH,
     COMBO_DROP_DOWN_WIDTH,

@@ -1,6 +1,6 @@
 import sys
 
-from forenzo.gui.directory.app import run_app
+from forenzo.gui.host.app import run_app
 
 
 def main() -> int:

@@ -23,15 +23,14 @@ from forenzo.gui.directory.constants import (
     OLDEST_FIRST_VERDICTS,
     REFRESH_CONFIG_BUILDERS,
     START_BUTTON_TEXT,
-    START_BUTTON_WIDTH,
     STOP_BUTTON_TEXT,
     UPDATE_FLUSH_INTERVAL_MS,
     VERDICT_COLORS,
 )
 from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
-from forenzo.gui.directory.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
-from forenzo.gui.directory.shared.flat_combo_box import FlatComboBox
+from forenzo.gui.shared.constants import HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
+from forenzo.gui.shared.flat_combo_box import FlatComboBox
 
 _log = logging.getLogger(__name__)
 

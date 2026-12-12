@@ -11,7 +11,6 @@ from forenzo.core.content.model import EventView
 from forenzo.core.content.parse import parse_event_view
 from forenzo.core.directory.model import RelayUrl
 from forenzo.core.sampler.model import EventSighting
-from forenzo.gui.directory.shared.constants import LAYOUT_GAP
 from forenzo.gui.events.card_frame import CardFrame
 from forenzo.gui.events.constants import (
     CARD_BORDER_RADIUS,
@@ -28,6 +27,7 @@ from forenzo.gui.events.constants import (
 from forenzo.gui.events.icon_switch import IconSwitch
 from forenzo.gui.events.wrapping_text_view import WrappingTextView
 from forenzo.gui.identicon.paint import render_identicon_image
+from forenzo.gui.shared.constants import LAYOUT_GAP
 
 
 class EventCard(QWidget):
