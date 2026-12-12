@@ -1,61 +1,85 @@
 import asyncio
 import http.client
 import urllib.request
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 import nostr_sdk as ns
 
 from forenzo.core.directory.crawler.constants import LIST_TAG_NAMES, NIP11_ACCEPT, NIP11_MAX_BYTES, TIMEOUT_REASON, TRANSIENT_MARKERS
 from forenzo.core.directory.crawler.url import normalize_relay_url
-from forenzo.core.directory.model import FetchStatus, ListFetch, ListKind, RelayInfo, RelayList, RelayUrl
+from forenzo.core.directory.model import ListKind, ListPage, RelayInfo, RelayList, RelayUrl
 
 
-async def fetch_relay_lists(url: RelayUrl, timeout_s: float, truncate: int) -> ListFetch:
-    events: list[ns.Event] = []
+class RelayListReader:
+    def __init__(self, client: ns.Client, url: RelayUrl) -> None:
+        self._client = client
+        self._url = url
+
+    async def connect_to_relay(self, timeout_s: float) -> str | None:
+        try:
+            async with asyncio.timeout(timeout_s):
+                await self._client.add_relay(ns.RelayUrl.parse(self._url))
+                output = await self._client.try_connect()
+        except TimeoutError:
+            return TIMEOUT_REASON
+        except ns.NostrSdkError.Generic as exc:
+            return str(exc)
+        return next(iter(output.failed.values()), None)
+
+    async def fetch_relay_list_page(self, until: int | None, limit: int, timeout_s: float) -> ListPage:
+        query = ns.Filter().kinds([ns.Kind(kind) for kind in ListKind]).limit(limit)
+        if until is not None:
+            query = query.until(ns.Timestamp.from_secs(until))
+        events: list[ns.Event] = []
+        try:
+            async with asyncio.timeout(timeout_s):
+                error = await self._collect_list_events(query, events)
+        except TimeoutError:
+            error = TIMEOUT_REASON
+        except ns.NostrSdkError.Generic as exc:
+            error = str(exc)
+        return _build_list_page(events, error)
+
+    async def _collect_list_events(self, query: ns.Filter, events: list[ns.Event]) -> str | None:
+        stream = await self._client.stream_events(ns.ReqTarget.single(ns.RelayUrl.parse(self._url), [query]))
+        error: str | None = None
+        while (item := await stream.next()) is not None:
+            if item.event is not None:
+                events.append(item.event)
+            if item.error is not None:
+                error = item.error
+        return error
+
+
+@asynccontextmanager
+async def open_relay_list_reader(url: RelayUrl) -> AsyncGenerator[RelayListReader]:
     client = ns.Client()
     try:
-        async with asyncio.timeout(timeout_s):
-            error = await _collect_list_events(client, url, events)
-    except TimeoutError:
-        error = TIMEOUT_REASON
-    except ns.NostrSdkError.Generic as exc:
-        error = str(exc)
+        yield RelayListReader(client, url)
     finally:
         await client.shutdown()
-    return _build_list_fetch(events, error, truncate)
 
 
 async def fetch_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:
     return await asyncio.to_thread(_request_relay_info, url, timeout_s)
 
 
-async def _collect_list_events(client: ns.Client, url: RelayUrl, events: list[ns.Event]) -> str | None:
-    relay_url = ns.RelayUrl.parse(url)
-    await client.add_relay(relay_url)
-    output = await client.try_connect()
-    if output.failed:
-        return next(iter(output.failed.values()))
-    query = ns.Filter().kinds([ns.Kind(kind) for kind in ListKind])
-    stream = await client.stream_events(ns.ReqTarget.single(relay_url, [query]))
-    error: str | None = None
-    while (item := await stream.next()) is not None:
-        if item.event is not None:
-            events.append(item.event)
-        if item.error is not None:
-            error = item.error
-    return error
+def is_transient_error(error: str) -> bool:
+    lowered = error.lower()
+    return any(marker in lowered for marker in TRANSIENT_MARKERS)
 
 
-def _build_list_fetch(events: list[ns.Event], error: str | None, truncate: int) -> ListFetch:
-    lists = tuple(relay_list for event in events if (relay_list := _parse_relay_list(event, truncate)) is not None)
-    if error is None:
-        return ListFetch(FetchStatus.OK, lists, len(events), None)
-    if events:
-        return ListFetch(FetchStatus.PARTIAL, lists, len(events), error)
-    status = FetchStatus.GAVE_UP if _is_transient_error(error) else FetchStatus.REFUSED
-    return ListFetch(status, (), 0, error)
+def _build_list_page(events: list[ns.Event], error: str | None) -> ListPage:
+    return ListPage(
+        event_ids=frozenset(event.id().to_hex() for event in events),
+        lists=tuple(relay_list for event in events if (relay_list := _parse_relay_list(event)) is not None),
+        oldest=min((event.created_at().as_secs() for event in events), default=None),
+        error=error,
+    )
 
 
-def _parse_relay_list(event: ns.Event, truncate: int) -> RelayList | None:
+def _parse_relay_list(event: ns.Event) -> RelayList | None:
     try:
         kind = ListKind(event.kind().as_u16())
     except ValueError:
@@ -63,12 +87,7 @@ def _parse_relay_list(event: ns.Event, truncate: int) -> RelayList | None:
     tag_name = LIST_TAG_NAMES[kind]
     raw = (values[1] for tag in event.tags() if len(values := tag.to_vec()) > 1 and values[0] == tag_name)
     urls = tuple(dict.fromkeys(url for value in raw if (url := normalize_relay_url(value)) is not None))
-    return RelayList(author=event.author().to_hex(), kind=kind, urls=urls[:truncate], original_count=len(urls))
-
-
-def _is_transient_error(error: str) -> bool:
-    lowered = error.lower()
-    return any(marker in lowered for marker in TRANSIENT_MARKERS)
+    return RelayList(event_id=event.id().to_hex(), author=event.author().to_hex(), kind=kind, urls=urls)
 
 
 def _request_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:

@@ -6,13 +6,17 @@ SEEDS: Final = (
     "wss://relay.damus.io",
     "wss://nos.lol",
 )
-NODE_CAP: Final = 100
-LIST_TRUNCATE: Final = 20
-CHILD_CAP: Final = 20
-FETCH_TIMEOUT_S: Final = 5.0
+NODE_CAP: Final = 2**14
+LIST_PAGE_SIZE: Final = 100
+SATURATION_PAGES: Final = 3
+MAX_PAGES_PER_RELAY: Final = 50
+CONNECT_TIMEOUT_S: Final = 3.0
+PAGE_TIMEOUT_S: Final = 3.0
+NIP11_TIMEOUT_S: Final = 3.0
 MIN_INTERVAL_S: Final = 1.0
 BASE_BACKOFF_S: Final = 1.0
-MAX_RETRIES: Final = 5
+MAX_RETRIES: Final = 4
+MAX_CONNECT_RETRIES: Final = 1
 WORKERS: Final = 10
 
 DEFAULT_PORTS: Final = {"ws": 80, "wss": 443}

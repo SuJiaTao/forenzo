@@ -4,16 +4,21 @@ from collections.abc import AsyncIterator
 
 from forenzo.core.directory.crawler.constants import (
     BASE_BACKOFF_S,
-    CHILD_CAP,
-    FETCH_TIMEOUT_S,
-    LIST_TRUNCATE,
+    CONNECT_TIMEOUT_S,
+    LIST_PAGE_SIZE,
+    MAX_CONNECT_RETRIES,
+    MAX_PAGES_PER_RELAY,
     MAX_RETRIES,
     MIN_INTERVAL_S,
+    NIP11_TIMEOUT_S,
     NODE_CAP,
+    PAGE_TIMEOUT_S,
+    SATURATION_PAGES,
     SEEDS,
+    TIMEOUT_REASON,
     WORKERS,
 )
-from forenzo.core.directory.crawler.fetch import fetch_relay_info, fetch_relay_lists
+from forenzo.core.directory.crawler.fetch import RelayListReader, fetch_relay_info, is_transient_error, open_relay_list_reader
 from forenzo.core.directory.crawler.scheduler import HostScheduler
 from forenzo.core.directory.crawler.url import normalize_relay_url
 from forenzo.core.directory.model import (
@@ -23,6 +28,7 @@ from forenzo.core.directory.model import (
     FetchStatus,
     ListFetch,
     ListKind,
+    ListPage,
     NodeDiscovered,
     NodeFetched,
     NodeInfoFetched,
@@ -36,12 +42,16 @@ def build_default_config() -> CrawlConfig:
     return CrawlConfig(
         seeds=tuple(url for raw in SEEDS if (url := normalize_relay_url(raw)) is not None),
         node_cap=NODE_CAP,
-        list_truncate=LIST_TRUNCATE,
-        child_cap=CHILD_CAP,
-        fetch_timeout_s=FETCH_TIMEOUT_S,
+        list_page_size=LIST_PAGE_SIZE,
+        saturation_pages=SATURATION_PAGES,
+        max_pages_per_relay=MAX_PAGES_PER_RELAY,
+        connect_timeout_s=CONNECT_TIMEOUT_S,
+        page_timeout_s=PAGE_TIMEOUT_S,
+        nip11_timeout_s=NIP11_TIMEOUT_S,
         min_interval_s=MIN_INTERVAL_S,
         base_backoff_s=BASE_BACKOFF_S,
         max_retries=MAX_RETRIES,
+        max_connect_retries=MAX_CONNECT_RETRIES,
         workers=WORKERS,
     )
 
@@ -114,38 +124,76 @@ class _CrawlRun:
         self._events.put_nowait(None)
 
     async def _process_relay(self, node: NodeDiscovered) -> None:
-        info, (fetch, attempts) = await asyncio.gather(
-            fetch_relay_info(node.url, self._config.fetch_timeout_s),
-            self._fetch_relay_lists_with_retries(node.url),
+        info, fetch = await asyncio.gather(
+            fetch_relay_info(node.url, self._config.nip11_timeout_s),
+            self._crawl_relay_lists(node),
         )
-        _log.info("%s: %s, %d events, %d attempts %s", node.url, fetch.status.name, fetch.event_count, attempts, fetch.reason or "")
-        self._events.put_nowait(NodeFetched(node.url, fetch.status, fetch.event_count, attempts, fetch.reason))
+        _log.info("%s: %s, %d events, %d attempts %s", node.url, fetch.status.name, fetch.event_count, fetch.attempts, fetch.reason or "")
+        self._events.put_nowait(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason))
         self._events.put_nowait(NodeInfoFetched(node.url, info))
-        for relay_list in fetch.lists:
-            if relay_list.original_count > len(relay_list.urls):
-                _log.info("list from %s has %d relays, using %d", relay_list.author, relay_list.original_count, len(relay_list.urls))
-        candidates = ((url, relay_list.kind) for relay_list in fetch.lists for url in relay_list.urls)
-        children = 0
-        for url, via in candidates:
-            if children >= self._config.child_cap:
-                _log.info("%s: child cap of %d reached", node.url, self._config.child_cap)
-                break
-            if self.discover_relay(url, node.depth + 1, node.url, via):
-                children += 1
 
-    async def _fetch_relay_lists_with_retries(self, url: RelayUrl) -> tuple[ListFetch, int]:
+    async def _crawl_relay_lists(self, node: NodeDiscovered) -> ListFetch:
+        async with open_relay_list_reader(node.url) as reader:
+            attempts, error = await self._connect_to_relay_with_retries(node.url, reader)
+            if error is not None:
+                return _build_failed_list_fetch(0, attempts, error)
+            return await self._page_relay_lists(node, reader, attempts)
+
+    async def _connect_to_relay_with_retries(self, url: RelayUrl, reader: RelayListReader) -> tuple[int, str | None]:
         attempt = 1
         while True:
             await self._scheduler.wait_for_host_slot(url)
-            result = await fetch_relay_lists(url, self._config.fetch_timeout_s, self._config.list_truncate)
-            match result.status:
-                case FetchStatus.GAVE_UP:
-                    self._scheduler.record_host_failure(url)
-                case FetchStatus.OK | FetchStatus.PARTIAL:
-                    self._scheduler.record_host_success(url)
-                case FetchStatus.REFUSED:
-                    pass
-            if result.status is not FetchStatus.GAVE_UP or attempt >= self._config.max_retries:
-                return result, attempt
-            _log.info("%s: %s, retrying (attempt %d/%d)", url, result.reason, attempt, self._config.max_retries)
+            error = await reader.connect_to_relay(self._config.connect_timeout_s)
+            if error is None:
+                return attempt, None
+            retries = self._config.max_connect_retries if error == TIMEOUT_REASON else self._config.max_retries
+            if not is_transient_error(error) or attempt > retries:
+                return attempt, error
+            self._scheduler.record_host_failure(url)
+            _log.info("%s: connect %s, retrying (retry %d/%d)", url, error, attempt, retries)
             attempt += 1
+
+    async def _page_relay_lists(self, node: NodeDiscovered, reader: RelayListReader, attempts: int) -> ListFetch:
+        seen_ids: set[str] = set()
+        until: int | None = None
+        dry_pages = 0
+        for _ in range(self._config.max_pages_per_relay):
+            page, page_attempts = await self._fetch_relay_list_page_with_retries(node.url, reader, until)
+            attempts += page_attempts
+            new_ids = page.event_ids - seen_ids
+            seen_ids |= new_ids
+            new_lists = [relay_list for relay_list in page.lists if relay_list.event_id in new_ids]
+            discovered = [self.discover_relay(url, node.depth + 1, node.url, relay_list.kind) for relay_list in new_lists for url in relay_list.urls]
+            dry_pages = 0 if any(discovered) else dry_pages + 1
+            if page.error is not None:
+                return _build_failed_list_fetch(len(seen_ids), attempts, page.error)
+            if not new_ids:
+                _log.info("%s: exhausted after %d events", node.url, len(seen_ids))
+                return ListFetch(FetchStatus.OK, len(seen_ids), attempts, None)
+            if dry_pages >= self._config.saturation_pages:
+                _log.info("%s: saturated after %d events", node.url, len(seen_ids))
+                return ListFetch(FetchStatus.OK, len(seen_ids), attempts, None)
+            until = page.oldest
+        _log.info("%s: page limit reached after %d events", node.url, len(seen_ids))
+        return ListFetch(FetchStatus.OK, len(seen_ids), attempts, None)
+
+    async def _fetch_relay_list_page_with_retries(self, url: RelayUrl, reader: RelayListReader, until: int | None) -> tuple[ListPage, int]:
+        attempt = 1
+        while True:
+            await self._scheduler.wait_for_host_slot(url)
+            page = await reader.fetch_relay_list_page(until, self._config.list_page_size, self._config.page_timeout_s)
+            if page.error is None:
+                self._scheduler.record_host_success(url)
+                return page, attempt
+            if page.event_ids or not is_transient_error(page.error) or attempt > self._config.max_retries:
+                return page, attempt
+            self._scheduler.record_host_failure(url)
+            _log.info("%s: page %s, retrying (retry %d/%d)", url, page.error, attempt, self._config.max_retries)
+            attempt += 1
+
+
+def _build_failed_list_fetch(event_count: int, attempts: int, error: str) -> ListFetch:
+    if event_count:
+        return ListFetch(FetchStatus.PARTIAL, event_count, attempts, error)
+    status = FetchStatus.GAVE_UP if is_transient_error(error) else FetchStatus.REFUSED
+    return ListFetch(status, 0, attempts, error)
