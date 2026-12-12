@@ -108,9 +108,7 @@ class RelayRecord:
 
 @dataclass(frozen=True, slots=True)
 class CrawlConfig:
-    seeds: tuple[RelayUrl, ...]
     node_cap: int
-    max_depth: int | None
     list_page_size: int
     saturation_pages: int
     max_pages_per_relay: int

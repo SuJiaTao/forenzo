@@ -1,13 +1,12 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 
 from forenzo.core.directory.crawler.constants import (
     BASE_BACKOFF_S,
     CONNECT_TIMEOUT_S,
     LIST_PAGE_SIZE,
     MAX_CONNECT_RETRIES,
-    MAX_DEPTH,
     MAX_PAGES_PER_RELAY,
     MAX_RETRIES,
     MIN_INTERVAL_S,
@@ -15,13 +14,11 @@ from forenzo.core.directory.crawler.constants import (
     NODE_CAP,
     PAGE_TIMEOUT_S,
     SATURATION_PAGES,
-    SEEDS,
     TIMEOUT_REASON,
     WORKERS,
 )
 from forenzo.core.directory.crawler.fetch import RelayListReader, fetch_relay_info, is_transient_error, open_relay_list_reader
 from forenzo.core.directory.crawler.scheduler import HostScheduler
-from forenzo.core.directory.crawler.url import normalize_relay_url
 from forenzo.core.directory.model import (
     CrawlConfig,
     CrawlEvent,
@@ -44,9 +41,7 @@ _log = logging.getLogger(__name__)
 
 def build_default_config() -> CrawlConfig:
     return CrawlConfig(
-        seeds=tuple(url for raw in SEEDS if (url := normalize_relay_url(raw)) is not None),
         node_cap=NODE_CAP,
-        max_depth=MAX_DEPTH,
         list_page_size=LIST_PAGE_SIZE,
         saturation_pages=SATURATION_PAGES,
         max_pages_per_relay=MAX_PAGES_PER_RELAY,
@@ -66,10 +61,14 @@ def never_stop_crawl(_event: CrawlEvent) -> bool:
 
 
 async def crawl_relays(
-    config: CrawlConfig, should_stop: CrawlStopPredicate = never_stop_crawl, token: CancelToken | None = None
+    config: CrawlConfig,
+    seeds: Iterable[RelayUrl],
+    max_depth: int | None,
+    should_stop: CrawlStopPredicate = never_stop_crawl,
+    token: CancelToken | None = None,
 ) -> AsyncIterator[CrawlEvent]:
-    run = _CrawlRun(config, should_stop, token or CancelToken())
-    for seed in config.seeds:
+    run = _CrawlRun(config, max_depth, should_stop, token or CancelToken())
+    for seed in seeds:
         run.discover_relay(seed, 0, None, None)
     workers = [asyncio.create_task(run.process_pending_relays()) for _ in range(config.workers)]
     finisher = asyncio.create_task(run.signal_finish_when_drained(workers))
@@ -90,8 +89,9 @@ async def crawl_relays(
 
 
 class _CrawlRun:
-    def __init__(self, config: CrawlConfig, should_stop: CrawlStopPredicate, token: CancelToken) -> None:
+    def __init__(self, config: CrawlConfig, max_depth: int | None, should_stop: CrawlStopPredicate, token: CancelToken) -> None:
         self._config = config
+        self._max_depth = max_depth
         self._should_stop = should_stop
         self._token = token
         self._goal_reached = False
@@ -130,7 +130,7 @@ class _CrawlRun:
         return await self._events.get()
 
     def discover_relay(self, url: RelayUrl, depth: int, parent: RelayUrl | None, via: ListKind | None) -> bool:
-        if self._config.max_depth is not None and depth > self._config.max_depth:
+        if self._max_depth is not None and depth > self._max_depth:
             return False
         if url in self._seen or url in self._dropped:
             return False
