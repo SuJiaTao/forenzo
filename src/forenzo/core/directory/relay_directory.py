@@ -3,6 +3,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange, UsabilityRules
+from forenzo.core.directory.store.lease import acquire_relay_store_write_lease
 from forenzo.core.directory.store.relay_store import open_relay_store
 from forenzo.core.directory.usability import classify_relay_usability
 
@@ -29,6 +30,10 @@ class RelayDirectory:
         changes = [self.update_relay_record(record) for record in records]
         return [change for change in changes if change.previous is not change.current]
 
+    def clear_relay_records(self) -> None:
+        for bucket in self._index.values():
+            bucket.clear()
+
     def _find_relay_verdict(self, url: RelayUrl) -> RelayVerdict | None:
         return next((verdict for verdict, bucket in self._index.items() if url in bucket), None)
 
@@ -39,3 +44,9 @@ def load_relay_directory(path: Path, rules: UsabilityRules) -> RelayDirectory:
         for record in store.load_relay_records().values():
             directory.update_relay_record(record)
     return directory
+
+
+def clear_relay_directory(path: Path, directory: RelayDirectory) -> None:
+    with acquire_relay_store_write_lease(path), open_relay_store(path) as store:
+        store.delete_relay_records()
+    directory.clear_relay_records()

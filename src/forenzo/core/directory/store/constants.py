@@ -51,3 +51,4 @@ SELECT_RECORDS_SQL: Final = """
     LEFT JOIN relay_checks c ON c.url = r.url AND c.source = ?
     LEFT JOIN relay_info i ON i.url = r.url
 """
+DELETE_RECORDS_SQL: Final = ("DELETE FROM relay_info", "DELETE FROM relay_checks", "DELETE FROM relays")

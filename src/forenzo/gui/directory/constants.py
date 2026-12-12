@@ -20,8 +20,10 @@ from forenzo.gui.directory.shared.constants import (
 
 LOGGER_NAME: Final = "forenzo.core.directory"
 WINDOW_TITLE: Final = "forenzo relay directory"
-WINDOW_SIZE: Final = (1600, 1000)
+WINDOW_SCREEN_FRACTION: Final = 0.6
 START_BUTTON_TEXT: Final = "Start"
+STOP_BUTTON_TEXT: Final = "Stop"
+FORCE_STOP_BUTTON_TEXT: Final = "Force stop"
 START_BUTTON_WIDTH: Final = 150
 MAIN_SPLITTER_SIZES: Final = (700, 300)
 SMOKE_NODE_CAP: Final = 100
