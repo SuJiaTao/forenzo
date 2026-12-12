@@ -15,6 +15,7 @@ from forenzo.core.sampler.sample import build_default_sampler_config, start_rela
 from forenzo.core.sampler.strategies import build_user_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.core.users.index import UserIndex
+from forenzo.gui.media.fetcher import MediaFetcher
 from forenzo.gui.shared.constants import CARD_SPACING, CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT, HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
 from forenzo.gui.users.constants import LAYOUT_DELAY_MS, USER_CARD_MIN_WIDTH
 from forenzo.gui.users.user_card import UserCard
@@ -34,6 +35,7 @@ class UserPanel(QWidget):
         self._token = CancelToken()
         self._index = UserIndex()
         self._cards: dict[str, UserCard] = {}
+        self._media_fetcher = MediaFetcher(self)
         self._bridge = _SamplerBridge(self)
         self._bridge.sighted.connect(self._show_user_sighting)
         self._bridge.finished.connect(self._finish_user_sampling)
@@ -75,6 +77,7 @@ class UserPanel(QWidget):
 
     def shutdown_user_panel(self) -> None:
         self._token.request_hard_cancel()
+        self._media_fetcher.shutdown_media_fetcher()
 
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:
@@ -105,7 +108,7 @@ class UserPanel(QWidget):
         if (card := self._cards.get(record.pubkey)) is not None:
             card.show_user_record(record)
         else:
-            self._cards[record.pubkey] = UserCard(record)
+            self._cards[record.pubkey] = UserCard(record, self._media_fetcher)
         self._layout_timer.start()
 
     def _lay_out_user_cards(self) -> None:

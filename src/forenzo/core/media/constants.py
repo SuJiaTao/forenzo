@@ -19,4 +19,5 @@ JPEG_SIGNATURE: Final = b"\xff\xd8\xff"
 RIFF_SIGNATURE: Final = b"RIFF"
 WEBP_SIGNATURE: Final = b"WEBP"
 WEBP_SIGNATURE_SLICE: Final = slice(8, 12)
+MEDIA_SNIFF_PREVIEW: Final = 16
 BLOSSOM_HASH_PATTERN: Final = re.compile(r"/([0-9a-f]{64})(?:\.[0-9A-Za-z]+)?$")

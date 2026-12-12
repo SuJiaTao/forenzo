@@ -3,13 +3,16 @@ import unicodedata
 from typing import cast
 
 from forenzo.core.content.format import format_short_npub
+from forenzo.core.media.url import is_fetchable_media_url
 from forenzo.core.users.constants import (
     ABOUT_FIELD,
+    BANNER_FIELD,
     BIDI_CONTROLS,
     BIRTHDAY_PARTS,
     DISPLAY_NAME_FIELDS,
     DISPLAY_NAME_MAX_LENGTH,
     KEPT_CONTROLS,
+    PICTURE_FIELD,
     PROFILE_FIELD_LABELS,
     PROFILE_SECTION_SEPARATOR,
     PROXY_TAG_NAME,
@@ -53,6 +56,11 @@ def is_bridged_profile(tags: tuple[tuple[str, ...], ...]) -> bool:
     return any(tag[0] == PROXY_TAG_NAME for tag in tags if tag)
 
 
+def read_profile_media_urls(raw_json: str) -> tuple[str | None, str | None]:
+    profile = _read_profile_content(_read_event_object(raw_json).get("content"))
+    return _read_fetchable_url(profile.get(PICTURE_FIELD)), _read_fetchable_url(profile.get(BANNER_FIELD))
+
+
 def clean_profile_text(text: str) -> str:
     return "".join(char for char in text if unicodedata.category(char) not in STRIPPED_CATEGORIES).strip()[:DISPLAY_NAME_MAX_LENGTH]
 
@@ -78,3 +86,7 @@ def _format_profile_field(value: object) -> str:
         birthday = cast(dict[str, object], value)
         return "-".join(str(part) for key in BIRTHDAY_PARTS if isinstance(part := birthday.get(key), int))
     return ""
+
+
+def _read_fetchable_url(value: object) -> str | None:
+    return value if isinstance(value, str) and is_fetchable_media_url(value) else None

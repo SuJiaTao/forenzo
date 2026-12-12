@@ -17,3 +17,5 @@ BIRTHDAY_PARTS: Final = ("year", "month", "day")
 KEPT_CONTROLS: Final = frozenset("\n\t")
 BIDI_CONTROLS: Final = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 PROFILE_SECTION_SEPARATOR: Final = "\n\n"
+PICTURE_FIELD: Final = "picture"
+BANNER_FIELD: Final = "banner"
