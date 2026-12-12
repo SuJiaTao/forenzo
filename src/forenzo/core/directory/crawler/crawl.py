@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncGenerator, Iterable
 
 from forenzo.core.directory.crawler.constants import (
     BASE_BACKOFF_S,
@@ -66,7 +66,7 @@ async def crawl_relays(
     max_depth: int | None,
     should_stop: CrawlStopPredicate = never_stop_crawl,
     token: CancelToken | None = None,
-) -> AsyncIterator[CrawlEvent]:
+) -> AsyncGenerator[CrawlEvent]:
     run = _CrawlRun(config, max_depth, should_stop, token or CancelToken())
     for seed in seeds:
         run.discover_relay(seed, 0, None, None)
