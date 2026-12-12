@@ -1,0 +1,10 @@
+import re
+from typing import Final
+
+CLIENT_NAME_MAX_LENGTH: Final = 32
+QUOTE_URI_PREFIXES: Final = ("nostr:nevent1", "nostr:note1", "nostr:naddr1")
+MEDIA_URL_PATTERN: Final = re.compile(r"https?://\S+\.(?:jpe?g|png|webp|gif|mp4|mov|webm)\b", re.IGNORECASE)
+NPUB_HEAD_LENGTH: Final = 9
+NPUB_TAIL_LENGTH: Final = 4
+ELLIPSIS: Final = "…"
+AGE_UNITS: Final = ((86400, "d"), (3600, "h"), (60, "m"))
