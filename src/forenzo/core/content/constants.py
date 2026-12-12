@@ -8,3 +8,4 @@ NPUB_HEAD_LENGTH: Final = 9
 NPUB_TAIL_LENGTH: Final = 4
 ELLIPSIS: Final = "…"
 AGE_UNITS: Final = ((86400, "d"), (3600, "h"), (60, "m"))
+JSON_INDENT: Final = 2

@@ -11,9 +11,8 @@ from forenzo.core.sampler.model import Sighting
 from forenzo.core.sampler.sample import build_default_sampler_config, start_relay_sampling
 from forenzo.core.sampler.strategies import build_event_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
-from forenzo.gui.events.constants import CARD_SPACING, CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
 from forenzo.gui.events.event_card import EventCard
-from forenzo.gui.shared.constants import HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
+from forenzo.gui.shared.constants import CARD_SPACING, CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT, HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
 
 _log = logging.getLogger(__name__)
 

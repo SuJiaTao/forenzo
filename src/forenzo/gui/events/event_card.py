@@ -1,32 +1,20 @@
-import json
 import time
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QFontDatabase, QPixmap
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from forenzo.assets.icons import load_bootstrap_icon
-from forenzo.core.content.format import format_event_age, format_npub, format_short_npub
+from forenzo.core.content.format import format_event_age, format_event_json, format_npub, format_short_npub
 from forenzo.core.content.model import EventView
 from forenzo.core.content.parse import parse_event_view
 from forenzo.core.directory.model import RelayUrl
 from forenzo.core.sampler.model import Sighting
 from forenzo.gui.events.card_frame import CardFrame
-from forenzo.gui.events.constants import (
-    CARD_BORDER_RADIUS,
-    CARD_BORDER_WIDTH,
-    CONTENT_ICON_NAME,
-    IDENTICON_OBJECT_NAME,
-    IDENTICON_SIZE,
-    JSON_ICON_NAME,
-    JSON_INDENT,
-    JSON_TOGGLE_SIZE,
-    RELAY_SEPARATOR,
-    TITLE_SEPARATOR,
-)
+from forenzo.gui.events.constants import CONTENT_ICON_NAME, JSON_ICON_NAME, JSON_TOGGLE_SIZE, TITLE_SEPARATOR
 from forenzo.gui.events.icon_switch import IconSwitch
-from forenzo.gui.identicon.paint import render_identicon_image
-from forenzo.gui.shared.constants import LAYOUT_GAP
+from forenzo.gui.identicon.label import build_identicon_label
+from forenzo.gui.shared.constants import LAYOUT_GAP, RELAY_SEPARATOR
 from forenzo.gui.shared.wrapping_text_view import WrappingTextView
 
 
@@ -65,13 +53,6 @@ class EventCard(QWidget):
 
 
 def _build_card_header(view: EventView, now: int) -> QWidget:
-    identicon = QLabel()
-    identicon.setObjectName(IDENTICON_OBJECT_NAME)
-    identicon.setFixedSize(IDENTICON_SIZE, IDENTICON_SIZE)
-    identicon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    inner_size = IDENTICON_SIZE - 2 * CARD_BORDER_WIDTH
-    image = render_identicon_image(view.author, inner_size, CARD_BORDER_RADIUS - CARD_BORDER_WIDTH, identicon.devicePixelRatioF())
-    identicon.setPixmap(QPixmap.fromImage(image))
     parts = [format_short_npub(view.author), format_event_age(view.created_at, now), view.post_type.value]
     title = QLabel(TITLE_SEPARATOR.join([*parts, view.client] if view.client else parts))
     title.setTextFormat(Qt.TextFormat.PlainText)
@@ -80,10 +61,6 @@ def _build_card_header(view: EventView, now: int) -> QWidget:
     layout = QHBoxLayout(header)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(LAYOUT_GAP)
-    layout.addWidget(identicon)
+    layout.addWidget(build_identicon_label(view.author))
     layout.addWidget(title)
     return header
-
-
-def format_event_json(raw_json: str) -> str:
-    return json.dumps(json.loads(raw_json), indent=JSON_INDENT, ensure_ascii=False)
