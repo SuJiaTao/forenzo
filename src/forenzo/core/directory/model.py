@@ -150,8 +150,10 @@ class CrawlConfig:
     nip11_timeout_s: float
     min_interval_s: float
     base_backoff_s: float
+    max_backoff_s: float
     max_retries: int
     max_timeout_retries: int
+    max_host_timeouts: int
     workers: int
 
 

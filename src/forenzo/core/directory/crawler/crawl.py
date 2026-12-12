@@ -5,7 +5,10 @@ from collections.abc import AsyncGenerator, Iterable
 from forenzo.core.directory.crawler.constants import (
     BASE_BACKOFF_S,
     CONNECT_TIMEOUT_S,
+    HOST_UNREACHABLE_REASON,
     LIST_PAGE_SIZE,
+    MAX_BACKOFF_S,
+    MAX_HOST_TIMEOUTS,
     MAX_PAGES_PER_RELAY,
     MAX_RETRIES,
     MAX_TIMEOUT_RETRIES,
@@ -50,8 +53,10 @@ def build_default_config() -> CrawlConfig:
         nip11_timeout_s=NIP11_TIMEOUT_S,
         min_interval_s=MIN_INTERVAL_S,
         base_backoff_s=BASE_BACKOFF_S,
+        max_backoff_s=MAX_BACKOFF_S,
         max_retries=MAX_RETRIES,
         max_timeout_retries=MAX_TIMEOUT_RETRIES,
+        max_host_timeouts=MAX_HOST_TIMEOUTS,
         workers=WORKERS,
     )
 
@@ -98,7 +103,7 @@ class _CrawlRun:
         self._aborted = 0
         self._stopping = asyncio.Event()
         token.add_soft_cancel_callback(self._stopping.set)
-        self._scheduler = HostScheduler(config.min_interval_s, config.base_backoff_s, self._stopping)
+        self._scheduler = HostScheduler(config.min_interval_s, config.base_backoff_s, config.max_backoff_s, config.max_host_timeouts, self._stopping)
         self._seen: set[RelayUrl] = set()
         self._dropped: set[RelayUrl] = set()
         self._pending: asyncio.Queue[NodeDiscovered] = asyncio.Queue()
@@ -164,10 +169,13 @@ class _CrawlRun:
         self._events.put_nowait(None)
 
     async def _process_relay(self, node: NodeDiscovered) -> None:
-        info, (fetch, auth_challenged) = await asyncio.gather(
-            fetch_relay_info(node.url, self._config.nip11_timeout_s),
-            self._crawl_relay_lists(node),
-        )
+        if self._scheduler.is_host_unreachable(node.url):
+            info, fetch, auth_challenged = None, self._build_failed_list_fetch(0, 0, HOST_UNREACHABLE_REASON), False
+        else:
+            info, (fetch, auth_challenged) = await asyncio.gather(
+                fetch_relay_info(node.url, self._config.nip11_timeout_s),
+                self._crawl_relay_lists(node),
+            )
         auth_text = ", auth challenged" if auth_challenged else ""
         _log.info(
             "%s: %s, %d events, %d attempts%s %s", node.url, fetch.status.name, fetch.event_count, fetch.attempts, auth_text, fetch.reason or ""
@@ -196,13 +204,15 @@ class _CrawlRun:
             error = await reader.connect_to_relay(self._config.connect_timeout_s)
             if error is None:
                 return attempt, None
-            retries = self._select_retry_limit(error)
-            if not is_transient_error(error) or attempt > retries:
+            if not is_transient_error(error):
                 return attempt, error
-            self._scheduler.record_host_failure(url)
+            self._scheduler.record_host_failure(url, timed_out=error == TIMEOUT_REASON)
+            retries = self._select_retry_limit(error)
+            if attempt > retries:
+                return attempt, error
             _log.info("%s: connect %s, retrying (retry %d/%d)", url, error, attempt, retries)
             await self._scheduler.wait_for_host_slot(url)
-            if self.is_stopping:
+            if self.is_stopping or self._scheduler.is_host_unreachable(url):
                 return attempt, error
             attempt += 1
 
@@ -241,13 +251,15 @@ class _CrawlRun:
             if page.error is None:
                 self._scheduler.record_host_success(url)
                 return page, attempt
-            retries = self._select_retry_limit(page.error)
-            if page.event_ids or not is_transient_error(page.error) or attempt > retries:
+            if page.event_ids or not is_transient_error(page.error):
                 return page, attempt
-            self._scheduler.record_host_failure(url)
+            self._scheduler.record_host_failure(url, timed_out=page.error == TIMEOUT_REASON)
+            retries = self._select_retry_limit(page.error)
+            if attempt > retries:
+                return page, attempt
             _log.info("%s: page %s, retrying (retry %d/%d)", url, page.error, attempt, retries)
             await self._scheduler.wait_for_host_slot(url)
-            if self.is_stopping:
+            if self.is_stopping or self._scheduler.is_host_unreachable(url):
                 return page, attempt
             attempt += 1
 
