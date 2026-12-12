@@ -25,9 +25,9 @@ from forenzo.gui.events.constants import (
     TITLE_SEPARATOR,
 )
 from forenzo.gui.events.icon_switch import IconSwitch
-from forenzo.gui.events.wrapping_text_view import WrappingTextView
 from forenzo.gui.identicon.paint import render_identicon_image
 from forenzo.gui.shared.constants import LAYOUT_GAP
+from forenzo.gui.shared.wrapping_text_view import WrappingTextView
 
 
 class EventCard(QWidget):

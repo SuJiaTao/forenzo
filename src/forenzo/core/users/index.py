@@ -1,0 +1,32 @@
+from forenzo.core.sampler.model import Sighting
+from forenzo.core.users.model import UserRecord
+from forenzo.core.users.profile import read_profile_created_at
+
+
+class UserIndex:
+    def __init__(self) -> None:
+        self._records: dict[str, UserRecord] = {}
+
+    def snapshot_user_keys(self) -> frozenset[str]:
+        return frozenset(self._records)
+
+    def record_user_sighting(self, sighting: Sighting, now: float) -> UserRecord:
+        created_at = read_profile_created_at(sighting.raw_json)
+        record = self._records.get(sighting.key)
+        if record is None:
+            record = UserRecord(sighting.key, sighting.raw_json, created_at, [], now, now, 0)
+            self._records[sighting.key] = record
+        elif created_at > record.profile_created_at:
+            record.profile_json = sighting.raw_json
+            record.profile_created_at = created_at
+        if sighting.relay_url not in record.relay_urls:
+            record.relay_urls.append(sighting.relay_url)
+        record.last_seen = now
+        record.sighting_count += 1
+        return record
+
+    def list_users_by_last_seen(self) -> list[UserRecord]:
+        return sorted(self._records.values(), key=lambda record: record.last_seen, reverse=True)
+
+    def clear_user_index(self) -> None:
+        self._records.clear()

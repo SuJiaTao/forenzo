@@ -25,4 +25,5 @@ class IdenticonTile:
 
 @dataclass(frozen=True, slots=True)
 class IdenticonSpec:
+    base: HsvColor
     tiles: tuple[IdenticonTile, ...]

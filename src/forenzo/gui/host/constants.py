@@ -14,6 +14,7 @@ from forenzo.gui.shared.constants import (
     SCROLL_BAR_GAP,
     SCROLL_BAR_WIDTH,
     SCROLL_HANDLE_MIN_LENGTH,
+    TEXT_VIEW_OBJECT_NAME,
     WINDOW_COLOR,
 )
 
@@ -49,6 +50,7 @@ QListView {{
     selection-background-color: {BUTTON_PRESSED_COLOR}; selection-color: palette(text);
 }}
 QPlainTextEdit {{ background: {WINDOW_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; }}
+QTextEdit#{TEXT_VIEW_OBJECT_NAME} {{ background: transparent; }}
 QSplitter::handle {{ background: {WINDOW_COLOR}; }}
 QTabWidget::pane {{ border: none; }}
 QTabBar::tab {{

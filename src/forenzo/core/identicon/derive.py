@@ -40,7 +40,7 @@ def derive_identicon_spec(pubkey: bytes) -> IdenticonSpec:
     roots = _find_region_roots(flips)
     foreground_roots = {root for region, root in enumerate(roots) if _is_foreground_region(flips, region)}
     root_colors = {root: _jitter_region_color(digest, base, rank) for rank, root in enumerate(sorted(foreground_roots))}
-    return IdenticonSpec(tiles=tuple(_build_identicon_tile(flips, roots, root_colors, index) for index in range(len(flips))))
+    return IdenticonSpec(base=base, tiles=tuple(_build_identicon_tile(flips, roots, root_colors, index) for index in range(len(flips))))
 
 
 def get_wrapped_corners(*, flipped: bool) -> tuple[TileCorner, TileCorner]:

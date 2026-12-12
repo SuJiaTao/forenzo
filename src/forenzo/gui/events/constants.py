@@ -2,7 +2,6 @@ from typing import Final
 
 COLLECT_BUTTON_TEXT: Final = "Collect"
 CLEAR_BUTTON_TEXT: Final = "Clear"
-TEXT_VIEW_OBJECT_NAME: Final = "eventText"
 IDENTICON_OBJECT_NAME: Final = "eventIdenticon"
 IDENTICON_SIZE: Final = 40
 TITLE_SEPARATOR: Final = " \u00b7 "
@@ -19,6 +18,5 @@ CARD_SPACING: Final = 12
 JSON_INDENT: Final = 2
 RELAY_SEPARATOR: Final = ", "
 EVENT_CARD_STYLE_SHEET: Final = (
-    f"QTextEdit#{TEXT_VIEW_OBJECT_NAME} {{ background: transparent; }} "
     f"QLabel#{IDENTICON_OBJECT_NAME} {{ border: {CARD_BORDER_WIDTH}px solid {CARD_BORDER_COLOR}; border-radius: {CARD_BORDER_RADIUS}px; }}"
 )
