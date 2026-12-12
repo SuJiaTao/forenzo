@@ -37,6 +37,25 @@ class RejectReason(Enum):
     ERROR = "error"
 
 
+class RelayVerdict(Enum):
+    PENDING = auto()
+    AVAILABLE = auto()
+    UNUSABLE = auto()
+
+
+class RelayTrait(Enum):
+    AUTH_REQUIRED = auto()
+    AUTH_CHALLENGED = auto()
+    PAYMENT_REQUIRED = auto()
+    WRITES_RESTRICTED = auto()
+    POW_REQUIRED = auto()
+    NO_RELAY_INFO = auto()
+    PARTIAL = auto()
+    GAVE_UP = auto()
+    REFUSED = auto()
+    STOPPED = auto()
+
+
 @dataclass(frozen=True, slots=True)
 class NodeDiscovered:
     url: RelayUrl
@@ -104,6 +123,13 @@ class RelayRecord:
     via: ListKind | None
     check: RelayCheck | None
     info: RelayInfo | None
+
+
+@dataclass(frozen=True, slots=True)
+class UsabilityRules:
+    can_authenticate: bool
+    accepts_paid_relays: bool
+    max_pow_difficulty: int
 
 
 @dataclass(frozen=True, slots=True)
