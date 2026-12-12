@@ -7,6 +7,7 @@ from pathlib import Path
 from forenzo.core.directory.model import FetchStatus, ListKind, RelayCheck, RelayInfo, RelayRecord, RelayUrl
 from forenzo.core.directory.store.constants import (
     DELETE_RECORDS_SQL,
+    DELETE_URL_SQL,
     INSERT_RELAY_SQL,
     MIGRATIONS,
     REPLACE_CHECK_SQL,
@@ -62,6 +63,12 @@ class RelayStore:
         with self._connection:
             for statement in DELETE_RECORDS_SQL:
                 self._connection.execute(statement)
+
+    def delete_relay_urls(self, urls: Iterable[RelayUrl]) -> None:
+        rows = [(url,) for url in urls]
+        with self._connection:
+            for statement in DELETE_URL_SQL:
+                self._connection.executemany(statement, rows)
 
 
 @contextmanager

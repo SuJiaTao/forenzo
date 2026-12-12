@@ -1,11 +1,15 @@
+import logging
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
+from forenzo.core.directory.crawler.url import normalize_relay_url
 from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange, UsabilityRules
 from forenzo.core.directory.store.lease import acquire_relay_store_write_lease
 from forenzo.core.directory.store.relay_store import open_relay_store
 from forenzo.core.directory.usability import classify_relay_usability
+
+_log = logging.getLogger(__name__)
 
 
 class RelayDirectory:
@@ -40,9 +44,15 @@ class RelayDirectory:
 
 def load_relay_directory(path: Path, rules: UsabilityRules) -> RelayDirectory:
     directory = RelayDirectory(rules)
-    with open_relay_store(path) as store:
-        for record in store.load_relay_records().values():
-            directory.update_relay_record(record)
+    with acquire_relay_store_write_lease(path), open_relay_store(path) as store:
+        records = store.load_relay_records()
+        invalid = {url for url in records if normalize_relay_url(url) != url}
+        if invalid:
+            store.delete_relay_urls(invalid)
+            _log.info("purged %d invalid relay urls", len(invalid))
+        for url, record in records.items():
+            if url not in invalid:
+                directory.update_relay_record(record)
     return directory
 
 

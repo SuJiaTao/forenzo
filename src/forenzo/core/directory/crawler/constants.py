@@ -1,3 +1,4 @@
+import re
 from typing import Final
 
 from forenzo.core.directory.model import ListKind
@@ -16,7 +17,9 @@ MAX_TIMEOUT_RETRIES: Final = 1
 WORKERS: Final = 10
 
 DEFAULT_PORTS: Final = {"ws": 80, "wss": 443}
-BLOCKED_HOST_SUFFIXES: Final = (".localhost", ".local", ".onion")
+BLOCKED_HOST_SUFFIXES: Final = (".localhost", ".local", ".onion", ".ts.net", ".home.arpa")
+HOST_LABEL_PATTERN: Final = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+EMBEDDED_SCHEME_PATTERN: Final = re.compile(r"(?:wss?|https?):|https?//", re.IGNORECASE)
 
 LIST_TAG_NAMES: Final = {ListKind.RELAY_LIST: "r", ListKind.DM_RELAY_LIST: "relay"}
 TIMEOUT_REASON: Final = "timeout"

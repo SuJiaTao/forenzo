@@ -1,9 +1,10 @@
 import logging
 from concurrent.futures import Future
+from typing import override
 
 from PySide6.QtCore import QObject, QSortFilterProxyModel, Qt, QTimer, Signal
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QListView, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QResizeEvent
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListView, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget
 
 from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
@@ -21,6 +22,7 @@ from forenzo.gui.directory.constants import (
     FILTER_BOX_WIDTH,
     FILTER_PLACEHOLDER_TEXT,
     FORCE_STOP_BUTTON_TEXT,
+    LOG_MAX_HEIGHT_FRACTION,
     LOGGER_NAME,
     MAIN_SPLITTER_SIZES,
     OLDEST_FIRST_VERDICTS,
@@ -33,6 +35,7 @@ from forenzo.gui.directory.constants import (
 )
 from forenzo.gui.directory.log_panel.panel import LogPanel
 from forenzo.gui.directory.relay_list.model import RelayListModel
+from forenzo.gui.directory.relay_list.title import RelayListTitle
 from forenzo.gui.directory.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
 from forenzo.gui.directory.shared.flat_combo_box import FlatComboBox
 
@@ -107,7 +110,7 @@ class DirectoryPanel(QWidget):
             view.setUniformItemSizes(True)
             view.setModel(proxy)
             column = QVBoxLayout()
-            column.addWidget(QLabel(COLUMN_TITLES[verdict]))
+            column.addWidget(RelayListTitle(COLUMN_TITLES[verdict], model))
             column.addWidget(view, 1)
             columns_layout.addLayout(column, 1)
 
@@ -124,6 +127,11 @@ class DirectoryPanel(QWidget):
         layout.setSpacing(LAYOUT_GAP)
         layout.addLayout(header)
         layout.addWidget(split, 1)
+
+    @override
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        self._log.setMaximumHeight(int(self.window().height() * LOG_MAX_HEIGHT_FRACTION))
+        super().resizeEvent(event)
 
     def shutdown_directory_panel(self) -> None:
         self._token.request_hard_cancel()
