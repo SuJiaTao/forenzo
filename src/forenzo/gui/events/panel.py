@@ -7,8 +7,9 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVB
 
 from forenzo.core.directory.model import RelayVerdict
 from forenzo.core.directory.relay_directory import RelayDirectory
-from forenzo.core.sampler.model import EventSighting
-from forenzo.core.sampler.sample import build_default_sampler_config, start_event_sampling
+from forenzo.core.sampler.model import Sighting
+from forenzo.core.sampler.sample import build_default_sampler_config, start_relay_sampling
+from forenzo.core.sampler.strategies import build_event_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.events.constants import CARD_SPACING, CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
 from forenzo.gui.events.event_card import EventCard
@@ -69,7 +70,8 @@ class EventPanel(QWidget):
         secrets.SystemRandom().shuffle(urls)
         self._set_sampling_controls(running=True)
         self._token = CancelToken()
-        future = start_event_sampling(urls, build_default_sampler_config(), self._bridge.sighted.emit, self._token)
+        config = build_default_sampler_config()
+        future = start_relay_sampling(urls, config, build_event_sample_strategy(config.crawl), frozenset(), self._bridge.sighted.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)
 
     def _finish_event_sampling(self, future: Future[None]) -> None:
@@ -81,12 +83,12 @@ class EventPanel(QWidget):
         self._collect_button.setEnabled(not running)
         self._clear_button.setEnabled(not running)
 
-    def _show_event_sighting(self, sighting: EventSighting) -> None:
-        if (card := self._cards.get(sighting.event_id)) is not None:
+    def _show_event_sighting(self, sighting: Sighting) -> None:
+        if (card := self._cards.get(sighting.key)) is not None:
             card.add_relay_url(sighting.relay_url)
             return
         card = EventCard(sighting)
-        self._cards[sighting.event_id] = card
+        self._cards[sighting.key] = card
         self._card_layout.insertWidget(0, card)
 
     def _clear_event_cards(self) -> None:

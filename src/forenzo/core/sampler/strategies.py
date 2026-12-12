@@ -1,0 +1,83 @@
+import json
+import logging
+import time
+from typing import cast, override
+
+import nostr_sdk as ns
+
+from forenzo.core.directory.crawler.fetch import RelayReader
+from forenzo.core.directory.model import CrawlConfig, RelayUrl
+from forenzo.core.sampler.constants import EVENTS_PER_RELAY, NOTE_KIND, NOTES_PER_RELAY, PROFILE_KIND, SAMPLE_KINDS, SAMPLE_WINDOW_S
+from forenzo.core.sampler.model import SampleStrategy, SlotWaiter
+
+_log = logging.getLogger(__name__)
+
+
+class EventSampleStrategy(SampleStrategy):
+    def __init__(self, kinds: tuple[int, ...], window_s: int, page_size: int, page_timeout_s: float) -> None:
+        self._query = _build_recent_filter(kinds, window_s, page_size)
+        self._page_timeout_s = page_timeout_s
+
+    @override
+    async def fetch_relay_samples(self, url: RelayUrl, reader: RelayReader, wait_for_slot: SlotWaiter) -> tuple[list[ns.Event], str | None]:
+        await wait_for_slot()
+        return await reader.fetch_event_page(self._query, self._page_timeout_s)
+
+    @override
+    def read_sample_key(self, event: ns.Event) -> str:
+        return event.id().to_hex()
+
+
+class UserSampleStrategy(SampleStrategy):
+    def __init__(self, window_s: int, page_size: int, page_timeout_s: float) -> None:
+        self._note_query = _build_recent_filter((NOTE_KIND,), window_s, page_size)
+        self._page_timeout_s = page_timeout_s
+
+    @override
+    async def fetch_relay_samples(self, url: RelayUrl, reader: RelayReader, wait_for_slot: SlotWaiter) -> tuple[list[ns.Event], str | None]:
+        await wait_for_slot()
+        notes, note_error = await reader.fetch_event_page(self._note_query, self._page_timeout_s)
+        authors = {note.author().to_hex(): note.author() for note in notes}
+        if not authors:
+            return [], note_error
+        await wait_for_slot()
+        profile_query = ns.Filter().kinds([ns.Kind(PROFILE_KIND)]).authors(list(authors.values()))
+        profiles, profile_error = await reader.fetch_event_page(profile_query, self._page_timeout_s)
+        resolved = _select_newest_profiles(profiles)
+        _log.info("%s: %d authors, %d unresolved", url, len(authors), len(authors.keys() - {profile.author().to_hex() for profile in resolved}))
+        return resolved, profile_error or note_error
+
+    @override
+    def read_sample_key(self, event: ns.Event) -> str:
+        return event.author().to_hex()
+
+
+def build_event_sample_strategy(crawl: CrawlConfig) -> EventSampleStrategy:
+    return EventSampleStrategy(SAMPLE_KINDS, SAMPLE_WINDOW_S, EVENTS_PER_RELAY, crawl.page_timeout_s)
+
+
+def build_user_sample_strategy(crawl: CrawlConfig) -> UserSampleStrategy:
+    return UserSampleStrategy(SAMPLE_WINDOW_S, NOTES_PER_RELAY, crawl.page_timeout_s)
+
+
+def _build_recent_filter(kinds: tuple[int, ...], window_s: int, page_size: int) -> ns.Filter:
+    since = ns.Timestamp.from_secs(int(time.time()) - window_s)
+    return ns.Filter().kinds([ns.Kind(kind) for kind in kinds]).since(since).limit(page_size)
+
+
+def _select_newest_profiles(profiles: list[ns.Event]) -> list[ns.Event]:
+    newest: dict[str, ns.Event] = {}
+    for profile in profiles:
+        author = profile.author().to_hex()
+        current = newest.get(author)
+        if _has_profile_content(profile) and (current is None or profile.created_at().as_secs() > current.created_at().as_secs()):
+            newest[author] = profile
+    return list(newest.values())
+
+
+def _has_profile_content(profile: ns.Event) -> bool:
+    try:
+        content: object = json.loads(profile.content())
+    except json.JSONDecodeError:
+        return False
+    return isinstance(content, dict) and len(cast(dict[str, object], content)) > 0

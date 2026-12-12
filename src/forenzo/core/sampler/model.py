@@ -1,25 +1,33 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Protocol
 
+import nostr_sdk as ns
+
+from forenzo.core.directory.crawler.fetch import RelayReader
 from forenzo.core.directory.model import CrawlConfig, RelayUrl
 
 
 @dataclass(frozen=True, slots=True)
-class EventSighting:
-    event_id: str
+class Sighting:
+    key: str
     relay_url: RelayUrl
     raw_json: str
 
 
 @dataclass(frozen=True, slots=True)
 class SamplerConfig:
-    kinds: tuple[int, ...]
-    window_s: int
-    events_per_relay: int
     target: int
     max_relays: int
     workers: int
     crawl: CrawlConfig
 
 
-type EventSightingCallback = Callable[[EventSighting], None]
+type SightingCallback = Callable[[Sighting], None]
+type SlotWaiter = Callable[[], Awaitable[None]]
+
+
+class SampleStrategy(Protocol):
+    async def fetch_relay_samples(self, url: RelayUrl, reader: RelayReader, wait_for_slot: SlotWaiter) -> tuple[list[ns.Event], str | None]: ...
+
+    def read_sample_key(self, event: ns.Event) -> str: ...

@@ -10,7 +10,7 @@ from forenzo.core.content.format import format_event_age, format_npub, format_sh
 from forenzo.core.content.model import EventView
 from forenzo.core.content.parse import parse_event_view
 from forenzo.core.directory.model import RelayUrl
-from forenzo.core.sampler.model import EventSighting
+from forenzo.core.sampler.model import Sighting
 from forenzo.gui.events.card_frame import CardFrame
 from forenzo.gui.events.constants import (
     CARD_BORDER_RADIUS,
@@ -31,7 +31,7 @@ from forenzo.gui.shared.constants import LAYOUT_GAP
 
 
 class EventCard(QWidget):
-    def __init__(self, sighting: EventSighting) -> None:
+    def __init__(self, sighting: Sighting) -> None:
         super().__init__()
         self._view = parse_event_view(sighting.raw_json)
         self._json_toggle = IconSwitch(load_bootstrap_icon(CONTENT_ICON_NAME), load_bootstrap_icon(JSON_ICON_NAME), JSON_TOGGLE_SIZE)
