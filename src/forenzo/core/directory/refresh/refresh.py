@@ -2,40 +2,60 @@ import logging
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import aclosing
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
 from forenzo.core.directory.crawler.crawl import build_default_config, crawl_relays
 from forenzo.core.directory.crawler.url import normalize_relay_url
-from forenzo.core.directory.model import RelayRecord, RelayUrl
+from forenzo.core.directory.model import CrawlConfig, RelayRecord, RelayUrl
 from forenzo.core.directory.records import apply_crawl_event_to_records
-from forenzo.core.directory.refresh.constants import BATCH_SIZE, BOOTSTRAP_SEEDS, FLUSH_INTERVAL_S, RESUME_UNCHECKED, STALE_AFTER_S
+from forenzo.core.directory.refresh.constants import (
+    BATCH_SIZE,
+    BOOTSTRAP_SEEDS,
+    CHECK_PAGES_PER_RELAY,
+    CHECK_WORKERS,
+    FLUSH_INTERVAL_S,
+    SEED_NEW_RELAY_GOAL,
+    SEED_SAMPLE_SIZE,
+    STALE_AFTER_S,
+)
 from forenzo.core.directory.refresh.goals import build_refresh_stop_predicate
 from forenzo.core.directory.refresh.model import RefreshConfig, RefreshPlan, RefreshUpdate, RefreshUpdateCallback
-from forenzo.core.directory.refresh.plans import StalePlan, SweepPlan
+from forenzo.core.directory.refresh.plans import DrainPlan, SeedPlan, StalePlan
 from forenzo.core.directory.store.lease import acquire_relay_store_write_lease
 from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.directory.store.relay_store import open_relay_store
 from forenzo.core.directory.store.writer import open_relay_record_writer
+from forenzo.core.directory.usability import build_default_usability_rules
 from forenzo.core.shared.cancellation import CancelToken, run_until_cancelled
 
 _log = logging.getLogger(__name__)
 
 
-def build_default_sweep_plan() -> SweepPlan:
+def build_seed_refresh_config() -> RefreshConfig:
     seeds = tuple(url for raw in BOOTSTRAP_SEEDS if (url := normalize_relay_url(raw)) is not None)
-    return SweepPlan(bootstrap_seeds=seeds, resume_unchecked=RESUME_UNCHECKED)
+    plan = SeedPlan(bootstrap_seeds=seeds, sample_size=SEED_SAMPLE_SIZE, rules=build_default_usability_rules())
+    return _build_refresh_config(plan, build_default_config(), SEED_NEW_RELAY_GOAL)
 
 
-def build_default_stale_plan() -> StalePlan:
-    return StalePlan(stale_after_s=STALE_AFTER_S)
+def build_drain_refresh_config() -> RefreshConfig:
+    return _build_refresh_config(DrainPlan(rules=build_default_usability_rules()), _build_check_only_crawl_config(), None)
 
 
-def build_default_refresh_config(plan: RefreshPlan) -> RefreshConfig:
+def build_stale_refresh_config() -> RefreshConfig:
+    return _build_refresh_config(StalePlan(stale_after_s=STALE_AFTER_S), _build_check_only_crawl_config(), None)
+
+
+def _build_check_only_crawl_config() -> CrawlConfig:
+    return replace(build_default_config(), max_pages_per_relay=CHECK_PAGES_PER_RELAY, workers=CHECK_WORKERS)
+
+
+def _build_refresh_config(plan: RefreshPlan, crawl: CrawlConfig, new_relay_goal: int | None) -> RefreshConfig:
     return RefreshConfig(
         plan=plan,
-        crawl=build_default_config(),
-        new_relay_goal=None,
+        crawl=crawl,
+        new_relay_goal=new_relay_goal,
         ok_relay_goal=None,
         time_budget_s=None,
         batch_size=BATCH_SIZE,

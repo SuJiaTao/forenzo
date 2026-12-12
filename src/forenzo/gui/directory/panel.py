@@ -3,11 +3,11 @@ from concurrent.futures import Future
 
 from PySide6.QtCore import QObject, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QListView, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QListView, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget
 
 from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
-from forenzo.core.directory.refresh.refresh import build_default_refresh_config, start_relay_directory_refresh
+from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
 from forenzo.core.directory.relay_directory import clear_relay_directory, load_relay_directory
 from forenzo.core.directory.store.lease import RelayStoreBusyError
 from forenzo.core.directory.store.paths import resolve_directory_database_path
@@ -23,7 +23,8 @@ from forenzo.gui.directory.constants import (
     FORCE_STOP_BUTTON_TEXT,
     LOGGER_NAME,
     MAIN_SPLITTER_SIZES,
-    REFRESH_PLAN_BUILDERS,
+    OLDEST_FIRST_VERDICTS,
+    REFRESH_CONFIG_BUILDERS,
     START_BUTTON_TEXT,
     START_BUTTON_WIDTH,
     STOP_BUTTON_TEXT,
@@ -33,6 +34,7 @@ from forenzo.gui.directory.constants import (
 from forenzo.gui.directory.log_panel.panel import LogPanel
 from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
+from forenzo.gui.directory.shared.flat_combo_box import FlatComboBox
 
 
 class _RefreshBridge(QObject):
@@ -54,9 +56,12 @@ class DirectoryPanel(QWidget):
         self._bridge.updated.connect(self._apply_refresh_update)
         self._bridge.finished.connect(self._finish_relay_directory_refresh)
 
-        self._plan_box = QComboBox()
-        self._plan_box.addItems(list(REFRESH_PLAN_BUILDERS))
+        self._plan_box = FlatComboBox()
+        self._plan_box.addItems(list(REFRESH_CONFIG_BUILDERS))
         self._plan_box.setFixedHeight(HEADER_HEIGHT)
+        popup = self._plan_box.view().window()
+        popup.setWindowFlags(popup.windowFlags() | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
+        popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._start_button = QPushButton(START_BUTTON_TEXT)
         self._start_button.setFixedSize(START_BUTTON_WIDTH, HEADER_HEIGHT)
         self._start_button.clicked.connect(self._start_relay_directory_refresh)
@@ -81,7 +86,12 @@ class DirectoryPanel(QWidget):
         header.addWidget(self._filter_box)
 
         self._models = {
-            verdict: RelayListModel(self._directory.select_relay_records_by_verdict(verdict), QColor(VERDICT_COLORS[verdict]), self)
+            verdict: RelayListModel(
+                self._directory.select_relay_records_by_verdict(verdict),
+                QColor(VERDICT_COLORS[verdict]),
+                self,
+                newest_first=verdict not in OLDEST_FIRST_VERDICTS,
+            )
             for verdict in RelayVerdict
         }
         columns = QWidget()
@@ -121,7 +131,7 @@ class DirectoryPanel(QWidget):
 
     def _start_relay_directory_refresh(self) -> None:
         self._set_refresh_controls(running=True)
-        config = build_default_refresh_config(REFRESH_PLAN_BUILDERS[self._plan_box.currentText()]())
+        config = REFRESH_CONFIG_BUILDERS[self._plan_box.currentText()]()
         self._token = CancelToken()
         future = start_relay_directory_refresh(config, self._bridge.updated.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)

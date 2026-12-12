@@ -1,13 +1,14 @@
 from typing import Final
 
 from forenzo.core.directory.model import RelayVerdict
-from forenzo.core.directory.refresh.refresh import build_default_stale_plan, build_default_sweep_plan
+from forenzo.core.directory.refresh.refresh import build_drain_refresh_config, build_seed_refresh_config, build_stale_refresh_config
 from forenzo.gui.directory.shared.constants import (
     BORDER_RADIUS,
     BUTTON_COLOR,
     BUTTON_HOVER_COLOR,
     BUTTON_PADDING,
     BUTTON_PRESSED_COLOR,
+    COMBO_DROP_DOWN_WIDTH,
     HOVER_OUTLINE_COLOR,
     LIST_ITEM_PADDING,
     OUTLINE_COLOR,
@@ -32,18 +33,26 @@ FILTER_BOX_WIDTH: Final = 300
 UPDATE_FLUSH_INTERVAL_MS: Final = 100
 START_BUTTON_WIDTH: Final = 150
 MAIN_SPLITTER_SIZES: Final = (700, 300)
-REFRESH_PLAN_BUILDERS: Final = {"Scan": build_default_sweep_plan, "Refresh": build_default_stale_plan}
+REFRESH_CONFIG_BUILDERS: Final = {"Seed": build_seed_refresh_config, "Drain": build_drain_refresh_config, "Refresh": build_stale_refresh_config}
 COLUMN_TITLES: Final = {RelayVerdict.PENDING: "Pending", RelayVerdict.AVAILABLE: "Available", RelayVerdict.UNUSABLE: "Unusable"}
 VERDICT_COLORS: Final = {RelayVerdict.PENDING: "#d5d8dc", RelayVerdict.AVAILABLE: "#b4e3bd", RelayVerdict.UNUSABLE: "#f4b4b4"}
+OLDEST_FIRST_VERDICTS: Final = frozenset({RelayVerdict.PENDING})
 
 APP_STYLE_SHEET: Final = f"""
-QPushButton, QHeaderView::section {{
+QPushButton, QComboBox, QHeaderView::section {{
     background: {BUTTON_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; padding: {BUTTON_PADDING};
 }}
 QHeaderView::section {{ border-width: 0 1px 1px 0; border-radius: 0; padding: {LIST_ITEM_PADDING}px; }}
-QPushButton:hover {{ background: {BUTTON_HOVER_COLOR}; border-color: {HOVER_OUTLINE_COLOR}; }}
+QPushButton:hover, QComboBox:hover {{ background: {BUTTON_HOVER_COLOR}; border-color: {HOVER_OUTLINE_COLOR}; }}
 QPushButton:pressed {{ background: {BUTTON_PRESSED_COLOR}; }}
-QPushButton:disabled {{ color: {OUTLINE_COLOR}; }}
+QPushButton:disabled, QComboBox:disabled {{ color: {OUTLINE_COLOR}; }}
+QComboBox {{ combobox-popup: 0; }}
+QComboBox::drop-down {{ border: none; width: {COMBO_DROP_DOWN_WIDTH}px; }}
+QComboBox::down-arrow {{ image: none; }}
+QComboBox QAbstractItemView {{
+    background: {WINDOW_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; outline: none;
+    selection-background-color: {BUTTON_PRESSED_COLOR}; selection-color: palette(text);
+}}
 QProgressBar {{
     background: {BUTTON_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; text-align: center;
 }}

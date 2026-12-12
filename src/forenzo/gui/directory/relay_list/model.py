@@ -11,11 +11,12 @@ _ROOT_INDEX: Final = QModelIndex()
 
 
 class RelayListModel(QAbstractListModel):
-    def __init__(self, records: Mapping[RelayUrl, RelayRecord], color: QColor, parent: QObject | None = None) -> None:
+    def __init__(self, records: Mapping[RelayUrl, RelayRecord], color: QColor, parent: QObject | None = None, *, newest_first: bool) -> None:
         super().__init__(parent)
         self._records = records
         self._color = color
-        self._urls = list(records)[::-1]
+        self._newest_first = newest_first
+        self._urls = self._order_relay_urls()
 
     @override
     def rowCount(self, parent: QModelIndex | QPersistentModelIndex = _ROOT_INDEX) -> int:
@@ -37,8 +38,9 @@ class RelayListModel(QAbstractListModel):
                 return None
 
     def insert_relay_url(self, url: RelayUrl) -> None:
-        self.beginInsertRows(_ROOT_INDEX, 0, 0)
-        self._urls.insert(0, url)
+        row = 0 if self._newest_first else len(self._urls)
+        self.beginInsertRows(_ROOT_INDEX, row, row)
+        self._urls.insert(row, url)
         self.endInsertRows()
 
     def remove_relay_url(self, url: RelayUrl) -> None:
@@ -53,5 +55,9 @@ class RelayListModel(QAbstractListModel):
 
     def reload_relay_urls(self) -> None:
         self.beginResetModel()
-        self._urls = list(self._records)[::-1]
+        self._urls = self._order_relay_urls()
         self.endResetModel()
+
+    def _order_relay_urls(self) -> list[RelayUrl]:
+        urls = list(self._records)
+        return urls[::-1] if self._newest_first else urls
