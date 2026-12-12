@@ -11,10 +11,16 @@ from forenzo.core.content.parse import parse_event_view
 from forenzo.core.directory.model import RelayUrl
 from forenzo.core.sampler.model import Sighting
 from forenzo.gui.events.card_frame import CardFrame
-from forenzo.gui.events.constants import CONTENT_ICON_NAME, JSON_ICON_NAME, JSON_TOGGLE_SIZE, TITLE_SEPARATOR
-from forenzo.gui.events.icon_switch import IconSwitch
 from forenzo.gui.identicon.label import build_identicon_label
-from forenzo.gui.shared.constants import LAYOUT_GAP, RELAY_SEPARATOR
+from forenzo.gui.shared.constants import (
+    CONTENT_ICON_NAME,
+    JSON_ICON_NAME,
+    JSON_TOGGLE_SIZE,
+    LAYOUT_GAP,
+    RELAY_SEPARATOR,
+    TITLE_SEPARATOR,
+)
+from forenzo.gui.shared.icon_switch import IconSwitch
 from forenzo.gui.shared.wrapping_text_view import WrappingTextView
 
 

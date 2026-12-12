@@ -43,8 +43,10 @@ class UserSampleStrategy(SampleStrategy):
         await wait_for_slot()
         profile_query = ns.Filter().kinds([ns.Kind(PROFILE_KIND)]).authors(list(authors.values()))
         profiles, profile_error = await reader.fetch_event_page(profile_query, self._page_timeout_s)
-        resolved = _select_newest_profiles(profiles)
-        _log.info("%s: %d authors, %d unresolved", url, len(authors), len(authors.keys() - {profile.author().to_hex() for profile in resolved}))
+        newest = _select_newest_profiles(profiles)
+        resolved = [profile for profile in newest if _read_profile_object(profile).get("bot") is not True]
+        unresolved = len(authors.keys() - {profile.author().to_hex() for profile in newest})
+        _log.info("%s: %d authors, %d unresolved, %d declared bots", url, len(authors), unresolved, len(newest) - len(resolved))
         return resolved, profile_error or note_error
 
     @override
@@ -70,14 +72,14 @@ def _select_newest_profiles(profiles: list[ns.Event]) -> list[ns.Event]:
     for profile in profiles:
         author = profile.author().to_hex()
         current = newest.get(author)
-        if _has_profile_content(profile) and (current is None or profile.created_at().as_secs() > current.created_at().as_secs()):
+        if _read_profile_object(profile) and (current is None or profile.created_at().as_secs() > current.created_at().as_secs()):
             newest[author] = profile
     return list(newest.values())
 
 
-def _has_profile_content(profile: ns.Event) -> bool:
+def _read_profile_object(profile: ns.Event) -> dict[str, object]:
     try:
         content: object = json.loads(profile.content())
     except json.JSONDecodeError:
-        return False
-    return isinstance(content, dict) and len(cast(dict[str, object], content)) > 0
+        return {}
+    return cast(dict[str, object], content) if isinstance(content, dict) else {}
