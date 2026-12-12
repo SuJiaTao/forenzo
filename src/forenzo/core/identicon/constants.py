@@ -1,0 +1,20 @@
+from typing import Final
+
+GRID_SIZE: Final = 4
+PUBKEY_LENGTH: Final = 32
+HUE_SLICE: Final = slice(0, 2)
+HUE_RANGE: Final = 1 << 16
+SHADE_BYTE: Final = 2
+PATTERN_SLICE: Final = slice(4, 6)
+SATURATION_MIN: Final = 0.45
+SATURATION_MAX: Final = 0.85
+SATURATION_LEVELS: Final = 15
+VALUE_MIN: Final = 0.60
+VALUE_MAX: Final = 0.90
+VALUE_LEVELS: Final = 3
+HUE_JITTER_BYTE: Final = 0
+VALUE_JITTER_BYTE: Final = 2
+HUE_JITTER: Final = 60 / 360
+VALUE_JITTER: Final = 0.25
+JITTERED_VALUE_MIN: Final = 0.40
+JITTERED_VALUE_MAX: Final = 0.85
