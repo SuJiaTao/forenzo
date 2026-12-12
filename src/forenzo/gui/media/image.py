@@ -6,7 +6,14 @@ from PySide6.QtGui import QImage, QImageReader, QPainter, QPainterPath
 
 from forenzo.core.media.fetch import fetch_media_bytes
 from forenzo.core.media.model import MediaFetchStatus
-from forenzo.gui.media.constants import IMAGE_ALLOCATION_LIMIT_MB, MAX_IMAGE_DIMENSION, MEDIA_STATUS_SEVERITY
+from forenzo.gui.media.constants import (
+    IMAGE_ALLOCATION_LIMIT_MB,
+    MAX_IMAGE_DIMENSION,
+    MAX_SCALED_IMAGE_DIMENSION,
+    MEDIA_STATUS_SEVERITY,
+    SCALABLE_IMAGE_FORMATS,
+    SCALED_IMAGE_DIMENSION,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -28,9 +35,12 @@ def fetch_media_image(url: str) -> MediaImageResult:
     reader = QImageReader(buffer, QByteArray(result.image_format.value.encode()))
     reader.setAllocationLimit(IMAGE_ALLOCATION_LIMIT_MB)
     size = reader.size()
-    if not size.isValid() or max(size.width(), size.height()) > MAX_IMAGE_DIMENSION:
+    limit = MAX_SCALED_IMAGE_DIMENSION if result.image_format in SCALABLE_IMAGE_FORMATS else MAX_IMAGE_DIMENSION
+    if not size.isValid() or max(size.width(), size.height()) > limit:
         _log.warning("media %s: image size %dx%d rejected", url, size.width(), size.height())
-        return MediaImageResult(MediaFetchStatus.BAD_CONTENT, None, f"image size unknown or above {MAX_IMAGE_DIMENSION} px")
+        return MediaImageResult(MediaFetchStatus.BAD_CONTENT, None, f"image size unknown or above {limit} px")
+    if max(size.width(), size.height()) > MAX_IMAGE_DIMENSION:
+        reader.setScaledSize(size.scaled(SCALED_IMAGE_DIMENSION, SCALED_IMAGE_DIMENSION, Qt.AspectRatioMode.KeepAspectRatio))
     image = reader.read()
     if image.isNull():
         _log.warning("media %s: decode failed: %s", url, reader.errorString())

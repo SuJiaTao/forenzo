@@ -12,6 +12,7 @@ class ImageFormat(Enum):
     PNG = "png"
     JPEG = "jpeg"
     WEBP = "webp"
+    GIF = "gif"
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,10 +1,9 @@
-import re
 from typing import Final
 
 MEDIA_SCHEME: Final = "https"
 MEDIA_PORT: Final = 443
 MEDIA_METHOD: Final = "GET"
-MEDIA_HEADERS: Final = {"User-Agent": "forenzo", "Accept": "image/png, image/jpeg, image/webp"}
+MEDIA_HEADERS: Final = {"User-Agent": "forenzo", "Accept": "image/png, image/jpeg, image/webp, image/gif"}
 MAX_MEDIA_BYTES: Final = 5 * 1024 * 1024
 MAX_MEDIA_REDIRECTS: Final = 3
 MEDIA_SOCKET_TIMEOUT_S: Final = 2.0
@@ -16,8 +15,8 @@ LOCATION_HEADER: Final = "Location"
 CONTENT_LENGTH_HEADER: Final = "Content-Length"
 PNG_SIGNATURE: Final = b"\x89PNG\r\n\x1a\n"
 JPEG_SIGNATURE: Final = b"\xff\xd8\xff"
+GIF_SIGNATURES: Final = (b"GIF87a", b"GIF89a")
 RIFF_SIGNATURE: Final = b"RIFF"
 WEBP_SIGNATURE: Final = b"WEBP"
 WEBP_SIGNATURE_SLICE: Final = slice(8, 12)
 MEDIA_SNIFF_PREVIEW: Final = 16
-BLOSSOM_HASH_PATTERN: Final = re.compile(r"/([0-9a-f]{64})(?:\.[0-9A-Za-z]+)?$")

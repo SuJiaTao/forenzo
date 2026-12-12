@@ -1,8 +1,11 @@
 from typing import Final
 
-from forenzo.core.media.model import MediaFetchStatus
+from forenzo.core.media.model import ImageFormat, MediaFetchStatus
 
 MAX_IMAGE_DIMENSION: Final = 4096
+MAX_SCALED_IMAGE_DIMENSION: Final = 16384
+SCALED_IMAGE_DIMENSION: Final = 2048
+SCALABLE_IMAGE_FORMATS: Final = frozenset({ImageFormat.JPEG})
 IMAGE_ALLOCATION_LIMIT_MB: Final = 64
 MEDIA_FETCH_WORKERS: Final = 2
 MEDIA_THREAD_PREFIX: Final = "media-fetch"

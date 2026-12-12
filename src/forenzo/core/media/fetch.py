@@ -1,4 +1,3 @@
-import hashlib
 import http.client
 import ipaddress
 import logging
@@ -9,8 +8,8 @@ from typing import override
 from urllib.parse import urljoin, urlsplit
 
 from forenzo.core.media.constants import (
-    BLOSSOM_HASH_PATTERN,
     CONTENT_LENGTH_HEADER,
+    GIF_SIGNATURES,
     JPEG_SIGNATURE,
     LOCATION_HEADER,
     MAX_MEDIA_BYTES,
@@ -76,6 +75,8 @@ def sniff_image_format(content: bytes) -> ImageFormat | None:
         return ImageFormat.JPEG
     if content.startswith(RIFF_SIGNATURE) and content[WEBP_SIGNATURE_SLICE] == WEBP_SIGNATURE:
         return ImageFormat.WEBP
+    if content.startswith(GIF_SIGNATURES):
+        return ImageFormat.GIF
     return None
 
 
@@ -83,10 +84,7 @@ def _fetch_verified_media(url: str, deadline: float) -> tuple[bytes, ImageFormat
     content = _fetch_following_redirects(url, deadline)
     image_format = sniff_image_format(content)
     if image_format is None:
-        raise _BadContentError(f"not a PNG, JPEG or WebP image (starts with {content[:MEDIA_SNIFF_PREVIEW]!r})")
-    match = BLOSSOM_HASH_PATTERN.search(urlsplit(url).path)
-    if match and hashlib.sha256(content).hexdigest() != match.group(1):
-        raise _BadContentError(f"sha256 does not match the URL ({image_format.value}, {len(content)} bytes)")
+        raise _BadContentError(f"not a PNG, JPEG, WebP or GIF image (starts with {content[:MEDIA_SNIFF_PREVIEW]!r})")
     return content, image_format
 
 
