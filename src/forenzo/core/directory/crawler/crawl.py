@@ -20,7 +20,7 @@ from forenzo.core.directory.crawler.constants import (
     TIMEOUT_REASON,
     WORKERS,
 )
-from forenzo.core.directory.crawler.fetch import RelayListReader, fetch_relay_info, is_transient_error, open_relay_list_reader
+from forenzo.core.directory.crawler.fetch import RelayReader, fetch_relay_info, is_transient_error, open_relay_reader
 from forenzo.core.directory.crawler.scheduler import HostScheduler
 from forenzo.core.directory.model import (
     CrawlConfig,
@@ -191,13 +191,13 @@ class _CrawlRun:
             _log.info("crawl goal reached")
 
     async def _crawl_relay_lists(self, node: NodeDiscovered) -> tuple[ListFetch, bool]:
-        async with open_relay_list_reader(node.url) as reader:
+        async with open_relay_reader(node.url) as reader:
             attempts, error = await self._connect_to_relay_with_retries(node.url, reader)
             if error is not None:
                 return self._build_failed_list_fetch(0, attempts, error), reader.auth_challenged
             return await self._page_relay_lists(node, reader, attempts), reader.auth_challenged
 
-    async def _connect_to_relay_with_retries(self, url: RelayUrl, reader: RelayListReader) -> tuple[int, str | None]:
+    async def _connect_to_relay_with_retries(self, url: RelayUrl, reader: RelayReader) -> tuple[int, str | None]:
         attempt = 1
         await self._scheduler.wait_for_host_slot(url)
         while True:
@@ -216,7 +216,7 @@ class _CrawlRun:
                 return attempt, error
             attempt += 1
 
-    async def _page_relay_lists(self, node: NodeDiscovered, reader: RelayListReader, attempts: int) -> ListFetch:
+    async def _page_relay_lists(self, node: NodeDiscovered, reader: RelayReader, attempts: int) -> ListFetch:
         seen_ids: set[str] = set()
         until: int | None = None
         dry_pages = 0
@@ -243,7 +243,7 @@ class _CrawlRun:
         _log.info("%s: page limit reached after %d events", node.url, len(seen_ids))
         return ListFetch(FetchStatus.OK, len(seen_ids), attempts, None)
 
-    async def _fetch_relay_list_page_with_retries(self, url: RelayUrl, reader: RelayListReader, until: int | None) -> tuple[ListPage, int]:
+    async def _fetch_relay_list_page_with_retries(self, url: RelayUrl, reader: RelayReader, until: int | None) -> tuple[ListPage, int]:
         attempt = 1
         await self._scheduler.wait_for_host_slot(url)
         while True:

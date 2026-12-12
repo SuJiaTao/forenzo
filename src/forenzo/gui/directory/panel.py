@@ -1,18 +1,16 @@
 import logging
 from concurrent.futures import Future
-from typing import override
 
 from PySide6.QtCore import QObject, QSortFilterProxyModel, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QResizeEvent
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListView, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListView, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
 from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
-from forenzo.core.directory.relay_directory import clear_relay_directory, load_relay_directory
+from forenzo.core.directory.relay_directory import RelayDirectory, clear_relay_directory
 from forenzo.core.directory.store.lease import RelayStoreBusyError
 from forenzo.core.directory.store.paths import resolve_directory_database_path
-from forenzo.core.directory.usability import build_default_usability_rules
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.directory.constants import (
     CLEAR_BUTTON_TEXT,
@@ -22,9 +20,7 @@ from forenzo.gui.directory.constants import (
     FILTER_BOX_WIDTH,
     FILTER_PLACEHOLDER_TEXT,
     FORCE_STOP_BUTTON_TEXT,
-    LOG_MAX_HEIGHT_FRACTION,
     LOGGER_NAME,
-    MAIN_SPLITTER_SIZES,
     OLDEST_FIRST_VERDICTS,
     REFRESH_CONFIG_BUILDERS,
     START_BUTTON_TEXT,
@@ -33,7 +29,6 @@ from forenzo.gui.directory.constants import (
     UPDATE_FLUSH_INTERVAL_MS,
     VERDICT_COLORS,
 )
-from forenzo.gui.directory.log_panel.panel import LogPanel
 from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
 from forenzo.gui.directory.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
@@ -46,9 +41,9 @@ class _RefreshBridge(QObject):
 
 
 class DirectoryPanel(QWidget):
-    def __init__(self) -> None:
+    def __init__(self, directory: RelayDirectory) -> None:
         super().__init__()
-        self._directory = load_relay_directory(resolve_directory_database_path(), build_default_usability_rules())
+        self._directory = directory
         self._token = CancelToken()
         self._pending_records: dict[RelayUrl, RelayRecord] = {}
         self._flush_timer = QTimer(self)
@@ -114,28 +109,14 @@ class DirectoryPanel(QWidget):
             column.addWidget(view, 1)
             columns_layout.addLayout(column, 1)
 
-        self._log = LogPanel()
-        self._log.attach(logging.getLogger(LOGGER_NAME))
-        split = QSplitter(Qt.Orientation.Vertical)
-        split.addWidget(columns)
-        split.addWidget(self._log)
-        split.setSizes(list(MAIN_SPLITTER_SIZES))
-        split.setHandleWidth(LAYOUT_GAP)
-
         layout = QVBoxLayout(self)
         layout.setContentsMargins(LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP)
         layout.setSpacing(LAYOUT_GAP)
         layout.addLayout(header)
-        layout.addWidget(split, 1)
-
-    @override
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        self._log.setMaximumHeight(int(self.window().height() * LOG_MAX_HEIGHT_FRACTION))
-        super().resizeEvent(event)
+        layout.addWidget(columns, 1)
 
     def shutdown_directory_panel(self) -> None:
         self._token.request_hard_cancel()
-        self._log.detach(logging.getLogger(LOGGER_NAME))
 
     def _start_relay_directory_refresh(self) -> None:
         self._set_refresh_controls(running=True)

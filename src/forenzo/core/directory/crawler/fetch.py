@@ -12,7 +12,7 @@ from forenzo.core.directory.model import ListKind, ListPage, RejectReason, Relay
 from forenzo.core.directory.rejection import classify_relay_rejection
 
 
-class RelayListReader:
+class RelayReader:
     def __init__(self, client: ns.Client, url: RelayUrl) -> None:
         self._client = client
         self._url = url
@@ -43,17 +43,21 @@ class RelayListReader:
         query = ns.Filter().kinds([ns.Kind(kind) for kind in ListKind]).limit(limit)
         if until is not None:
             query = query.until(ns.Timestamp.from_secs(until))
+        events, error = await self.fetch_event_page(query, timeout_s)
+        return _build_list_page(events, error)
+
+    async def fetch_event_page(self, query: ns.Filter, timeout_s: float) -> tuple[list[ns.Event], str | None]:
         events: list[ns.Event] = []
         try:
             async with asyncio.timeout(timeout_s):
-                error = await self._collect_list_events(query, events)
+                error = await self._collect_relay_events(query, events)
         except TimeoutError:
             error = TIMEOUT_REASON
         except ns.NostrSdkError.Generic as exc:
             error = str(exc)
-        return _build_list_page(events, error)
+        return events, error
 
-    async def _collect_list_events(self, query: ns.Filter, events: list[ns.Event]) -> str | None:
+    async def _collect_relay_events(self, query: ns.Filter, events: list[ns.Event]) -> str | None:
         stream = await self._client.stream_events(ns.ReqTarget.single(ns.RelayUrl.parse(self._url), [query]))
         error: str | None = None
         while (item := await stream.next()) is not None:
@@ -65,9 +69,9 @@ class RelayListReader:
 
 
 @asynccontextmanager
-async def open_relay_list_reader(url: RelayUrl) -> AsyncGenerator[RelayListReader]:
+async def open_relay_reader(url: RelayUrl) -> AsyncGenerator[RelayReader]:
     client = ns.Client()
-    reader = RelayListReader(client, url)
+    reader = RelayReader(client, url)
     watcher = asyncio.create_task(reader.watch_for_auth_challenge(client.notifications()))
     try:
         yield reader

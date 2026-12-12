@@ -19,9 +19,11 @@ from forenzo.gui.directory.shared.constants import (
     WINDOW_COLOR,
 )
 
-LOGGER_NAME: Final = "forenzo.core.directory"
+LOGGER_NAME: Final = "forenzo"
 WINDOW_TITLE: Final = "forenzo relay directory"
 WINDOW_SCREEN_FRACTION: Final = 0.6
+RELAYS_TAB_TITLE: Final = "Relays"
+EVENTS_TAB_TITLE: Final = "Events"
 START_BUTTON_TEXT: Final = "Start"
 STOP_BUTTON_TEXT: Final = "Stop"
 FORCE_STOP_BUTTON_TEXT: Final = "Force stop"
@@ -64,6 +66,13 @@ QListView {{
 }}
 QPlainTextEdit {{ background: {WINDOW_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; }}
 QSplitter::handle {{ background: {WINDOW_COLOR}; }}
+QTabWidget::pane {{ border: none; }}
+QTabBar::tab {{
+    background: {BUTTON_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-bottom: none; padding: {BUTTON_PADDING};
+    border-top-left-radius: {BORDER_RADIUS}px; border-top-right-radius: {BORDER_RADIUS}px; margin-right: {SCROLL_BAR_GAP}px;
+}}
+QTabBar::tab:selected {{ background: {WINDOW_COLOR}; }}
+QTabBar::tab:hover {{ background: {BUTTON_HOVER_COLOR}; border-color: {HOVER_OUTLINE_COLOR}; }}
 QScrollBar {{ background: {WINDOW_COLOR}; border: none; margin: 0; }}
 QScrollBar:vertical {{ width: {SCROLL_BAR_WIDTH}px; margin-left: {SCROLL_BAR_GAP}px; }}
 QScrollBar:horizontal {{ height: {SCROLL_BAR_WIDTH}px; margin-top: {SCROLL_BAR_GAP}px; }}

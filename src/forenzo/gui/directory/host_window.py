@@ -1,10 +1,25 @@
+import logging
 from typing import override
 
-from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QMainWindow
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QCloseEvent, QResizeEvent
+from PySide6.QtWidgets import QMainWindow, QSplitter, QTabWidget, QWidget
 
-from forenzo.gui.directory.constants import WINDOW_SCREEN_FRACTION, WINDOW_TITLE
+from forenzo.core.directory.relay_directory import load_relay_directory
+from forenzo.core.directory.store.paths import resolve_directory_database_path
+from forenzo.core.directory.usability import build_default_usability_rules
+from forenzo.gui.directory.constants import (
+    EVENTS_TAB_TITLE,
+    LOG_MAX_HEIGHT_FRACTION,
+    LOGGER_NAME,
+    MAIN_SPLITTER_SIZES,
+    RELAYS_TAB_TITLE,
+    WINDOW_SCREEN_FRACTION,
+    WINDOW_TITLE,
+)
+from forenzo.gui.directory.log_panel.panel import LogPanel
 from forenzo.gui.directory.panel import DirectoryPanel
+from forenzo.gui.directory.shared.constants import LAYOUT_GAP
 
 
 class DirectoryHostWindow(QMainWindow):
@@ -14,10 +29,28 @@ class DirectoryHostWindow(QMainWindow):
         available = self.screen().availableGeometry()
         self.resize(int(available.width() * WINDOW_SCREEN_FRACTION), int(available.height() * WINDOW_SCREEN_FRACTION))
         self.move(available.center() - self.rect().center())
-        self._panel = DirectoryPanel()
-        self.setCentralWidget(self._panel)
+        directory = load_relay_directory(resolve_directory_database_path(), build_default_usability_rules())
+        self._panel = DirectoryPanel(directory)
+        tabs = QTabWidget()
+        tabs.addTab(self._panel, RELAYS_TAB_TITLE)
+        tabs.addTab(QWidget(), EVENTS_TAB_TITLE)
+        self._log = LogPanel()
+        self._log.attach(logging.getLogger(LOGGER_NAME))
+        split = QSplitter(Qt.Orientation.Vertical)
+        split.addWidget(tabs)
+        split.addWidget(self._log)
+        split.setSizes(list(MAIN_SPLITTER_SIZES))
+        split.setHandleWidth(LAYOUT_GAP)
+        split.setContentsMargins(LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP)
+        self.setCentralWidget(split)
+
+    @override
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        self._log.setMaximumHeight(int(self.height() * LOG_MAX_HEIGHT_FRACTION))
+        super().resizeEvent(event)
 
     @override
     def closeEvent(self, event: QCloseEvent) -> None:
         self._panel.shutdown_directory_panel()
+        self._log.detach(logging.getLogger(LOGGER_NAME))
         super().closeEvent(event)
