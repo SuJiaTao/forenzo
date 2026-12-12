@@ -4,10 +4,9 @@ import urllib.request
 
 import nostr_sdk as ns
 
-from tools.crawler.core.constants import LIST_TAG_NAMES, NIP11_ACCEPT, NIP11_MAX_BYTES, TIMEOUT_REASON, TRANSIENT_MARKERS
-from tools.crawler.core.model import ListFetch, RelayList
-from tools.crawler.core.url import normalize_relay_url
-from tools.crawler.shared.model import FetchStatus, ListKind, RelayInfo, RelayUrl
+from forenzo.core.crawler.constants import LIST_TAG_NAMES, NIP11_ACCEPT, NIP11_MAX_BYTES, TIMEOUT_REASON, TRANSIENT_MARKERS
+from forenzo.core.crawler.model import FetchStatus, ListFetch, ListKind, RelayInfo, RelayList, RelayUrl
+from forenzo.core.crawler.url import normalize_relay_url
 
 
 async def fetch_relay_lists(url: RelayUrl, timeout_s: float, truncate: int) -> ListFetch:

@@ -6,11 +6,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMainWindow, QProgressBar, QPushButton, QSplitter, QVBoxLayout, QWidget
 
-from tools.crawler.core.model import CrawlConfig, CrawlFn
-from tools.crawler.gui.constants import (
+from forenzo.core.crawler.model import CrawlConfig, CrawlEvent, CrawlFinished, CrawlFn, FetchStatus, NodeFetched
+from forenzo.gui.crawler.constants import (
     CLOSE_TIMEOUT_MS,
     FAILED_TEXT,
-    GRAPH_SPLITTER_SIZES,
     LOGGER_NAME,
     MAIN_SPLITTER_SIZES,
     PROGRESS_FORMAT,
@@ -20,13 +19,10 @@ from tools.crawler.gui.constants import (
     WINDOW_SIZE,
     WINDOW_TITLE,
 )
-from tools.crawler.gui.graph.scene import GraphScene
-from tools.crawler.gui.graph.view import GraphView
-from tools.crawler.gui.log_panel.panel import LogPanel
-from tools.crawler.gui.node_table.panel import NodeTable
-from tools.crawler.gui.shared.background_task import BackgroundTask
-from tools.crawler.gui.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
-from tools.crawler.shared.model import CrawlEvent, CrawlFinished, FetchStatus, NodeFetched
+from forenzo.gui.crawler.log_panel.panel import LogPanel
+from forenzo.gui.crawler.node_table.panel import NodeTable
+from forenzo.gui.crawler.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
+from forenzo.gui.shared.background_task import BackgroundTask
 
 
 class MainWindow(QMainWindow):
@@ -37,7 +33,6 @@ class MainWindow(QMainWindow):
         self._statuses: Counter[FetchStatus] = Counter()
         self._dropped = 0
         self._task = BackgroundTask(lambda: crawl_fn(config))
-        self._scene = GraphScene(config.node_cap)
         self._table = NodeTable()
         self._log = LogPanel()
         self._log.attach(logging.getLogger(LOGGER_NAME))
@@ -57,16 +52,11 @@ class MainWindow(QMainWindow):
         header.addWidget(self._progress, 1)
         header.addWidget(self._summary, 1)
 
-        graph_split = QSplitter(Qt.Orientation.Vertical)
-        graph_split.addWidget(GraphView(self._scene))
-        graph_split.addWidget(self._log)
-        graph_split.setSizes(list(GRAPH_SPLITTER_SIZES))
-        main_split = QSplitter(Qt.Orientation.Horizontal)
+        main_split = QSplitter(Qt.Orientation.Vertical)
         main_split.addWidget(self._table)
-        main_split.addWidget(graph_split)
+        main_split.addWidget(self._log)
         main_split.setSizes(list(MAIN_SPLITTER_SIZES))
-        for splitter in (graph_split, main_split):
-            splitter.setHandleWidth(LAYOUT_GAP)
+        main_split.setHandleWidth(LAYOUT_GAP)
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -88,7 +78,6 @@ class MainWindow(QMainWindow):
         self._summary.setText(FAILED_TEXT)
 
     def _on_event(self, event: CrawlEvent) -> None:
-        self._scene.apply(event)
         self._table.apply(event)
         match event:
             case NodeFetched():

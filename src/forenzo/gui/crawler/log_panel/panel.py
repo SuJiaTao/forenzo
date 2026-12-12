@@ -5,7 +5,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QPlainTextEdit
 
-from tools.crawler.gui.log_panel.constants import DATE_FORMAT, LOG_FORMAT, MAX_LINES
+from forenzo.gui.crawler.log_panel.constants import DATE_FORMAT, LOG_FORMAT, MAX_LINES
 
 
 class _LogEmitter(QObject):

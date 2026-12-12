@@ -1,8 +1,8 @@
 import ipaddress
 from urllib.parse import urlsplit, urlunsplit
 
-from tools.crawler.core.constants import BLOCKED_HOST_SUFFIXES, DEFAULT_PORTS
-from tools.crawler.shared.model import RelayUrl
+from forenzo.core.crawler.constants import BLOCKED_HOST_SUFFIXES, DEFAULT_PORTS
+from forenzo.core.crawler.model import RelayUrl
 
 
 def normalize_relay_url(raw: str) -> RelayUrl | None:

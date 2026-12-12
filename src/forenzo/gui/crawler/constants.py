@@ -1,6 +1,6 @@
 from typing import Final
 
-from tools.crawler.gui.shared.constants import (
+from forenzo.gui.crawler.shared.constants import (
     BORDER_RADIUS,
     BUTTON_COLOR,
     BUTTON_HOVER_COLOR,
@@ -16,7 +16,7 @@ from tools.crawler.gui.shared.constants import (
     WINDOW_COLOR,
 )
 
-LOGGER_NAME: Final = "tools.crawler"
+LOGGER_NAME: Final = "forenzo"
 WINDOW_TITLE: Final = "forenzo relay crawler"
 WINDOW_SIZE: Final = (1600, 1000)
 START_BUTTON_TEXT: Final = "Start crawl"
@@ -24,8 +24,7 @@ START_BUTTON_WIDTH: Final = 150
 PROGRESS_FORMAT: Final = "%v/%m"
 SUMMARY_FORMAT: Final = "{nodes} nodes · {ok} ok · {partial} partial · {refused} refused · {gave_up} gave up · {dropped} dropped"
 FAILED_TEXT: Final = "crawl failed, see log"
-MAIN_SPLITTER_SIZES: Final = (550, 1050)
-GRAPH_SPLITTER_SIZES: Final = (700, 300)
+MAIN_SPLITTER_SIZES: Final = (700, 300)
 CLOSE_TIMEOUT_MS: Final = 2000
 
 APP_STYLE_SHEET: Final = f"""
@@ -44,7 +43,7 @@ QTableWidget {{
     border: 1px solid {OUTLINE_COLOR}; gridline-color: {BUTTON_COLOR};
     selection-background-color: {BUTTON_PRESSED_COLOR}; selection-color: palette(text);
 }}
-QPlainTextEdit, QGraphicsView {{ background: {WINDOW_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; }}
+QPlainTextEdit {{ background: {WINDOW_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; }}
 QSplitter::handle {{ background: {WINDOW_COLOR}; }}
 QScrollBar {{ background: {WINDOW_COLOR}; border: none; margin: 0; }}
 QScrollBar:vertical {{ width: {SCROLL_BAR_WIDTH}px; margin-left: {SCROLL_BAR_GAP}px; }}

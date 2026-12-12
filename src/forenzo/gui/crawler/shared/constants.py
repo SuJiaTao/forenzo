@@ -1,6 +1,6 @@
 from typing import Final
 
-from tools.crawler.shared.model import FetchStatus, ListKind
+from forenzo.core.crawler.model import FetchStatus, ListKind
 
 WINDOW_COLOR: Final = "#fbfbfb"
 BUTTON_COLOR: Final = "#e8e8e8"
@@ -9,7 +9,6 @@ BUTTON_PRESSED_COLOR: Final = "#cfcfcf"
 OUTLINE_COLOR: Final = "#8c8c8c"
 HOVER_OUTLINE_COLOR: Final = "black"
 PROGRESS_COLOR: Final = "#a9cbf2"
-INFO_COLOR: Final = "#3b7dd8"
 
 STATUS_FILL_COLORS: Final[dict[FetchStatus | None, str]] = {
     None: "#a9cbf2",

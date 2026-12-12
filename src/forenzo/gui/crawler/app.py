@@ -4,10 +4,10 @@ import sys
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
-from tools.crawler.core.model import CrawlConfig, CrawlFn
-from tools.crawler.gui.constants import APP_STYLE_SHEET, LOGGER_NAME
-from tools.crawler.gui.main_window import MainWindow
-from tools.crawler.gui.shared.constants import BUTTON_COLOR, WINDOW_COLOR
+from forenzo.core.crawler.model import CrawlConfig, CrawlFn
+from forenzo.gui.crawler.constants import APP_STYLE_SHEET, LOGGER_NAME
+from forenzo.gui.crawler.main_window import MainWindow
+from forenzo.gui.crawler.shared.constants import BUTTON_COLOR, WINDOW_COLOR
 
 
 def run_app(crawl_fn: CrawlFn, config: CrawlConfig) -> int:
