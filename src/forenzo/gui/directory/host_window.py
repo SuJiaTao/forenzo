@@ -3,7 +3,7 @@ from typing import override
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QResizeEvent
-from PySide6.QtWidgets import QMainWindow, QSplitter, QTabWidget, QWidget
+from PySide6.QtWidgets import QMainWindow, QSplitter, QTabWidget
 
 from forenzo.core.directory.relay_directory import load_relay_directory
 from forenzo.core.directory.store.paths import resolve_directory_database_path
@@ -20,6 +20,7 @@ from forenzo.gui.directory.constants import (
 from forenzo.gui.directory.log_panel.panel import LogPanel
 from forenzo.gui.directory.panel import DirectoryPanel
 from forenzo.gui.directory.shared.constants import LAYOUT_GAP
+from forenzo.gui.events.panel import EventPanel
 
 
 class DirectoryHostWindow(QMainWindow):
@@ -31,9 +32,10 @@ class DirectoryHostWindow(QMainWindow):
         self.move(available.center() - self.rect().center())
         directory = load_relay_directory(resolve_directory_database_path(), build_default_usability_rules())
         self._panel = DirectoryPanel(directory)
+        self._events = EventPanel(directory)
         tabs = QTabWidget()
         tabs.addTab(self._panel, RELAYS_TAB_TITLE)
-        tabs.addTab(QWidget(), EVENTS_TAB_TITLE)
+        tabs.addTab(self._events, EVENTS_TAB_TITLE)
         self._log = LogPanel()
         self._log.attach(logging.getLogger(LOGGER_NAME))
         split = QSplitter(Qt.Orientation.Vertical)
@@ -52,5 +54,6 @@ class DirectoryHostWindow(QMainWindow):
     @override
     def closeEvent(self, event: QCloseEvent) -> None:
         self._panel.shutdown_directory_panel()
+        self._events.shutdown_event_panel()
         self._log.detach(logging.getLogger(LOGGER_NAME))
         super().closeEvent(event)
