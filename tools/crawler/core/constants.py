@@ -3,12 +3,12 @@ from typing import Final
 from tools.crawler.shared.model import ListKind
 
 SEEDS: Final = (
-    "wss://purplepag.es",
     "wss://relay.damus.io",
     "wss://nos.lol",
 )
 NODE_CAP: Final = 100
 LIST_TRUNCATE: Final = 20
+CHILD_CAP: Final = 20
 FETCH_TIMEOUT_S: Final = 5.0
 MIN_INTERVAL_S: Final = 1.0
 BASE_BACKOFF_S: Final = 1.0

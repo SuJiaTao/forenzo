@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 
 from tools.crawler.core.constants import (
     BASE_BACKOFF_S,
+    CHILD_CAP,
     FETCH_TIMEOUT_S,
     LIST_TRUNCATE,
     MAX_RETRIES,
@@ -35,6 +36,7 @@ def build_default_config() -> CrawlConfig:
         seeds=tuple(url for raw in SEEDS if (url := normalize_relay_url(raw)) is not None),
         node_cap=NODE_CAP,
         list_truncate=LIST_TRUNCATE,
+        child_cap=CHILD_CAP,
         fetch_timeout_s=FETCH_TIMEOUT_S,
         min_interval_s=MIN_INTERVAL_S,
         base_backoff_s=BASE_BACKOFF_S,
@@ -83,17 +85,18 @@ class _CrawlRun:
     async def next_crawl_event(self) -> CrawlEvent | None:
         return await self._events.get()
 
-    def discover_relay(self, url: RelayUrl, depth: int, parent: RelayUrl | None, via: ListKind | None) -> None:
+    def discover_relay(self, url: RelayUrl, depth: int, parent: RelayUrl | None, via: ListKind | None) -> bool:
         if url in self._seen or url in self._dropped:
-            return
+            return False
         if len(self._seen) >= self._config.node_cap:
             self._dropped.add(url)
             _log.debug("node cap reached, dropping %s", url)
-            return
+            return False
         node = NodeDiscovered(url=url, depth=depth, parent=parent, via=via)
         self._seen.add(url)
         self._events.put_nowait(node)
         self._pending.put_nowait(node)
+        return True
 
     async def process_pending_relays(self) -> None:
         while True:
@@ -120,8 +123,14 @@ class _CrawlRun:
         for relay_list in fetch.lists:
             if relay_list.original_count > len(relay_list.urls):
                 _log.info("list from %s has %d relays, using %d", relay_list.author, relay_list.original_count, len(relay_list.urls))
-            for url in relay_list.urls:
-                self.discover_relay(url, node.depth + 1, node.url, relay_list.kind)
+        candidates = ((url, relay_list.kind) for relay_list in fetch.lists for url in relay_list.urls)
+        children = 0
+        for url, via in candidates:
+            if children >= self._config.child_cap:
+                _log.info("%s: child cap of %d reached", node.url, self._config.child_cap)
+                break
+            if self.discover_relay(url, node.depth + 1, node.url, via):
+                children += 1
 
     async def _fetch_relay_lists_with_retries(self, url: RelayUrl) -> tuple[ListFetch, int]:
         attempt = 1

@@ -9,6 +9,7 @@ class CrawlConfig:
     seeds: tuple[RelayUrl, ...]
     node_cap: int
     list_truncate: int
+    child_cap: int
     fetch_timeout_s: float
     min_interval_s: float
     base_backoff_s: float
