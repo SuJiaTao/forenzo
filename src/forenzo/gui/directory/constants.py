@@ -24,9 +24,14 @@ WINDOW_SCREEN_FRACTION: Final = 0.6
 START_BUTTON_TEXT: Final = "Start"
 STOP_BUTTON_TEXT: Final = "Stop"
 FORCE_STOP_BUTTON_TEXT: Final = "Force stop"
+CLEAR_BUTTON_TEXT: Final = "Clear"
+CLEAR_DIALOG_TITLE: Final = "Clear relay directory"
+CLEAR_DIALOG_TEXT: Final = "Delete every stored relay? This cannot be undone."
+FILTER_PLACEHOLDER_TEXT: Final = "Filter"
+FILTER_BOX_WIDTH: Final = 300
+UPDATE_FLUSH_INTERVAL_MS: Final = 100
 START_BUTTON_WIDTH: Final = 150
 MAIN_SPLITTER_SIZES: Final = (700, 300)
-SMOKE_NODE_CAP: Final = 100
 REFRESH_PLAN_BUILDERS: Final = {"Scan": build_default_sweep_plan, "Refresh": build_default_stale_plan}
 COLUMN_TITLES: Final = {RelayVerdict.PENDING: "Pending", RelayVerdict.AVAILABLE: "Available", RelayVerdict.UNUSABLE: "Unusable"}
 VERDICT_COLORS: Final = {RelayVerdict.PENDING: "#d5d8dc", RelayVerdict.AVAILABLE: "#b4e3bd", RelayVerdict.UNUSABLE: "#f4b4b4"}
@@ -43,7 +48,7 @@ QProgressBar {{
     background: {BUTTON_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; text-align: center;
 }}
 QProgressBar::chunk {{ background: {PROGRESS_COLOR}; border-radius: {BORDER_RADIUS - 1}px; }}
-QListWidget {{
+QListView {{
     border: 1px solid {OUTLINE_COLOR}; gridline-color: {BUTTON_COLOR};
     selection-background-color: {BUTTON_PRESSED_COLOR}; selection-color: palette(text);
 }}

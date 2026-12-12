@@ -1,32 +1,37 @@
-import dataclasses
 import logging
 from concurrent.futures import Future
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QListView, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget
 
-from forenzo.core.directory.crawler.url import extract_host
 from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
 from forenzo.core.directory.refresh.refresh import build_default_refresh_config, start_relay_directory_refresh
-from forenzo.core.directory.relay_directory import load_relay_directory
+from forenzo.core.directory.relay_directory import clear_relay_directory, load_relay_directory
+from forenzo.core.directory.store.lease import RelayStoreBusyError
 from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.directory.usability import build_default_usability_rules
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.directory.constants import (
+    CLEAR_BUTTON_TEXT,
+    CLEAR_DIALOG_TEXT,
+    CLEAR_DIALOG_TITLE,
     COLUMN_TITLES,
+    FILTER_BOX_WIDTH,
+    FILTER_PLACEHOLDER_TEXT,
     FORCE_STOP_BUTTON_TEXT,
     LOGGER_NAME,
     MAIN_SPLITTER_SIZES,
     REFRESH_PLAN_BUILDERS,
-    SMOKE_NODE_CAP,
     START_BUTTON_TEXT,
     START_BUTTON_WIDTH,
     STOP_BUTTON_TEXT,
+    UPDATE_FLUSH_INTERVAL_MS,
     VERDICT_COLORS,
 )
 from forenzo.gui.directory.log_panel.panel import LogPanel
+from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
 
 
@@ -40,7 +45,11 @@ class DirectoryPanel(QWidget):
         super().__init__()
         self._directory = load_relay_directory(resolve_directory_database_path(), build_default_usability_rules())
         self._token = CancelToken()
-        self._items: dict[RelayUrl, QListWidgetItem] = {}
+        self._pending_records: dict[RelayUrl, RelayRecord] = {}
+        self._flush_timer = QTimer(self)
+        self._flush_timer.setSingleShot(True)
+        self._flush_timer.setInterval(UPDATE_FLUSH_INTERVAL_MS)
+        self._flush_timer.timeout.connect(self._flush_relay_records)
         self._bridge = _RefreshBridge(self)
         self._bridge.updated.connect(self._apply_refresh_update)
         self._bridge.finished.connect(self._finish_relay_directory_refresh)
@@ -55,25 +64,41 @@ class DirectoryPanel(QWidget):
         self._stop_button.setFixedSize(START_BUTTON_WIDTH, HEADER_HEIGHT)
         self._stop_button.setEnabled(False)
         self._stop_button.clicked.connect(self._stop_relay_directory_refresh)
+        self._clear_button = QPushButton(CLEAR_BUTTON_TEXT)
+        self._clear_button.setFixedSize(START_BUTTON_WIDTH, HEADER_HEIGHT)
+        self._clear_button.clicked.connect(self._clear_relay_directory)
+        self._filter_box = QLineEdit()
+        self._filter_box.setPlaceholderText(FILTER_PLACEHOLDER_TEXT)
+        self._filter_box.setClearButtonEnabled(True)
+        self._filter_box.setFixedSize(FILTER_BOX_WIDTH, HEADER_HEIGHT)
         header = QHBoxLayout()
         header.setSpacing(LAYOUT_GAP)
         header.addWidget(self._plan_box)
         header.addWidget(self._start_button)
         header.addWidget(self._stop_button)
+        header.addWidget(self._clear_button)
         header.addStretch(1)
+        header.addWidget(self._filter_box)
 
-        self._lists = {verdict: QListWidget() for verdict in RelayVerdict}
-        for verdict in RelayVerdict:
-            for record in self._directory.select_relay_records_by_verdict(verdict).values():
-                self._insert_relay_item(record, verdict)
+        self._models = {
+            verdict: RelayListModel(self._directory.select_relay_records_by_verdict(verdict), QColor(VERDICT_COLORS[verdict]), self)
+            for verdict in RelayVerdict
+        }
         columns = QWidget()
         columns_layout = QHBoxLayout(columns)
         columns_layout.setContentsMargins(0, 0, 0, 0)
         columns_layout.setSpacing(LAYOUT_GAP)
-        for verdict, relay_list in self._lists.items():
+        for verdict, model in self._models.items():
+            proxy = QSortFilterProxyModel(self)
+            proxy.setSourceModel(model)
+            proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+            self._filter_box.textChanged.connect(proxy.setFilterFixedString)
+            view = QListView()
+            view.setUniformItemSizes(True)
+            view.setModel(proxy)
             column = QVBoxLayout()
             column.addWidget(QLabel(COLUMN_TITLES[verdict]))
-            column.addWidget(relay_list, 1)
+            column.addWidget(view, 1)
             columns_layout.addLayout(column, 1)
 
         self._log = LogPanel()
@@ -96,8 +121,7 @@ class DirectoryPanel(QWidget):
 
     def _start_relay_directory_refresh(self) -> None:
         self._set_refresh_controls(running=True)
-        defaults = build_default_refresh_config(REFRESH_PLAN_BUILDERS[self._plan_box.currentText()]())
-        config = dataclasses.replace(defaults, crawl=dataclasses.replace(defaults.crawl, node_cap=SMOKE_NODE_CAP))
+        config = build_default_refresh_config(REFRESH_PLAN_BUILDERS[self._plan_box.currentText()]())
         self._token = CancelToken()
         future = start_relay_directory_refresh(config, self._bridge.updated.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)
@@ -110,33 +134,46 @@ class DirectoryPanel(QWidget):
         self._stop_button.setText(FORCE_STOP_BUTTON_TEXT)
 
     def _finish_relay_directory_refresh(self, future: Future[None]) -> None:
+        self._flush_timer.stop()
+        self._flush_relay_records()
         if (error := future.exception()) is not None:
             logging.getLogger(LOGGER_NAME).error("refresh failed", exc_info=error)
         self._set_refresh_controls(running=False)
 
+    def _clear_relay_directory(self) -> None:
+        if QMessageBox.question(self, CLEAR_DIALOG_TITLE, CLEAR_DIALOG_TEXT) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            clear_relay_directory(resolve_directory_database_path(), self._directory)
+        except RelayStoreBusyError:
+            logging.getLogger(LOGGER_NAME).warning("relay directory is busy, stop the refresh first")
+            return
+        for model in self._models.values():
+            model.reload_relay_urls()
+
     def _set_refresh_controls(self, *, running: bool) -> None:
         self._plan_box.setEnabled(not running)
         self._start_button.setEnabled(not running)
+        self._clear_button.setEnabled(not running)
         self._stop_button.setEnabled(running)
         self._stop_button.setText(STOP_BUTTON_TEXT)
 
     def _apply_refresh_update(self, update: RefreshUpdate) -> None:
-        if update.record is not None:
-            self._show_relay_verdict_change(self._directory.update_relay_record(update.record))
+        if update.record is None:
+            return
+        self._pending_records[update.record.url] = update.record
+        if not self._flush_timer.isActive():
+            self._flush_timer.start()
+
+    def _flush_relay_records(self) -> None:
+        records, self._pending_records = self._pending_records, {}
+        for record in records.values():
+            self._show_relay_verdict_change(self._directory.update_relay_record(record))
 
     def _show_relay_verdict_change(self, change: RelayVerdictChange) -> None:
         if change.previous is change.current:
+            self._models[change.current].refresh_relay_url(change.record.url)
             return
-        if (item := self._items.get(change.record.url)) is not None:
-            current_list = item.listWidget()
-            current_list.takeItem(current_list.row(item))
-        self._insert_relay_item(change.record, change.current)
-
-    def _insert_relay_item(self, record: RelayRecord, verdict: RelayVerdict) -> None:
-        item = self._items.get(record.url)
-        if item is None:
-            item = QListWidgetItem(extract_host(record.url))
-            item.setToolTip(record.url)
-            self._items[record.url] = item
-        item.setBackground(QColor(VERDICT_COLORS[verdict]))
-        self._lists[verdict].insertItem(0, item)
+        if change.previous is not None:
+            self._models[change.previous].remove_relay_url(change.record.url)
+        self._models[change.current].insert_relay_url(change.record.url)
