@@ -2,13 +2,15 @@ import json
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QFontDatabase
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
+from forenzo.assets.icons import load_bootstrap_icon
 from forenzo.core.directory.model import RelayUrl
 from forenzo.core.sampler.model import EventSighting
 from forenzo.gui.directory.shared.constants import LAYOUT_GAP
 from forenzo.gui.events.card_frame import CardFrame
-from forenzo.gui.events.constants import CARD_HEADER_LENGTH, JSON_INDENT, JSON_TOGGLE_SIZE, JSON_TOGGLE_TEXT, RELAY_SEPARATOR
+from forenzo.gui.events.constants import CARD_HEADER_LENGTH, CONTENT_ICON_NAME, JSON_ICON_NAME, JSON_INDENT, JSON_TOGGLE_SIZE, RELAY_SEPARATOR
+from forenzo.gui.events.icon_switch import IconSwitch
 from forenzo.gui.events.wrapping_text_view import WrappingTextView
 
 
@@ -19,9 +21,7 @@ class EventCard(QWidget):
         header = QLabel(sighting.event_id[-CARD_HEADER_LENGTH:])
         header.setTextFormat(Qt.TextFormat.PlainText)
         header.setToolTip(sighting.event_id)
-        self._json_toggle = QPushButton(JSON_TOGGLE_TEXT)
-        self._json_toggle.setCheckable(True)
-        self._json_toggle.setFixedSize(JSON_TOGGLE_SIZE, JSON_TOGGLE_SIZE)
+        self._json_toggle = IconSwitch(load_bootstrap_icon(CONTENT_ICON_NAME), load_bootstrap_icon(JSON_ICON_NAME), JSON_TOGGLE_SIZE)
         self._json_toggle.toggled.connect(self._swap_event_text)
         self._text_view = WrappingTextView()
         self._relay_view = WrappingTextView(Qt.AlignmentFlag.AlignRight)

@@ -3,8 +3,10 @@ from typing import Final
 COLLECT_BUTTON_TEXT: Final = "Collect"
 CLEAR_BUTTON_TEXT: Final = "Clear"
 TEXT_VIEW_OBJECT_NAME: Final = "eventText"
-JSON_TOGGLE_TEXT: Final = "{}"
+CONTENT_ICON_NAME: Final = "file-earmark-text"
+JSON_ICON_NAME: Final = "file-earmark-code"
 JSON_TOGGLE_SIZE: Final = 22
+SWITCH_ICON_SIZE: Final = 14
 CARD_HEADER_LENGTH: Final = 8
 CARD_BORDER_WIDTH: Final = 2
 CARD_BORDER_RADIUS: Final = 8
