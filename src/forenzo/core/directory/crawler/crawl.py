@@ -170,8 +170,8 @@ class _CrawlRun:
         _log.info(
             "%s: %s, %d events, %d attempts%s %s", node.url, fetch.status.name, fetch.event_count, fetch.attempts, auth_text, fetch.reason or ""
         )
-        self._emit_crawl_event(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason, auth_challenged))
         self._emit_crawl_event(NodeInfoFetched(node.url, info))
+        self._emit_crawl_event(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason, auth_challenged))
 
     def _emit_crawl_event(self, event: CrawlEvent) -> None:
         self._events.put_nowait(event)

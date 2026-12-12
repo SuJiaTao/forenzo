@@ -1,5 +1,7 @@
 from typing import Final
 
+from forenzo.core.directory.model import RelayVerdict
+from forenzo.core.directory.refresh.refresh import build_default_stale_plan, build_default_sweep_plan
 from forenzo.gui.directory.shared.constants import (
     BORDER_RADIUS,
     BUTTON_COLOR,
@@ -16,16 +18,16 @@ from forenzo.gui.directory.shared.constants import (
     WINDOW_COLOR,
 )
 
-LOGGER_NAME: Final = "forenzo"
+LOGGER_NAME: Final = "forenzo.core.directory"
 WINDOW_TITLE: Final = "forenzo relay directory"
 WINDOW_SIZE: Final = (1600, 1000)
-START_BUTTON_TEXT: Final = "Start crawl"
+START_BUTTON_TEXT: Final = "Start"
 START_BUTTON_WIDTH: Final = 150
-PROGRESS_FORMAT: Final = "%v/%m"
-SUMMARY_FORMAT: Final = "{nodes} nodes · {ok} ok · {partial} partial · {refused} refused · {gave_up} gave up · {dropped} dropped"
-FAILED_TEXT: Final = "crawl failed, see log"
 MAIN_SPLITTER_SIZES: Final = (700, 300)
-CLOSE_TIMEOUT_MS: Final = 2000
+SMOKE_NODE_CAP: Final = 100
+REFRESH_PLAN_BUILDERS: Final = {"Scan": build_default_sweep_plan, "Refresh": build_default_stale_plan}
+COLUMN_TITLES: Final = {RelayVerdict.PENDING: "Pending", RelayVerdict.AVAILABLE: "Available", RelayVerdict.UNUSABLE: "Unusable"}
+VERDICT_COLORS: Final = {RelayVerdict.PENDING: "#d5d8dc", RelayVerdict.AVAILABLE: "#b4e3bd", RelayVerdict.UNUSABLE: "#f4b4b4"}
 
 APP_STYLE_SHEET: Final = f"""
 QPushButton, QHeaderView::section {{
@@ -39,7 +41,7 @@ QProgressBar {{
     background: {BUTTON_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; text-align: center;
 }}
 QProgressBar::chunk {{ background: {PROGRESS_COLOR}; border-radius: {BORDER_RADIUS - 1}px; }}
-QTableWidget {{
+QListWidget {{
     border: 1px solid {OUTLINE_COLOR}; gridline-color: {BUTTON_COLOR};
     selection-background-color: {BUTTON_PRESSED_COLOR}; selection-color: palette(text);
 }}

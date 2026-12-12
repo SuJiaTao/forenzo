@@ -133,6 +133,13 @@ class UsabilityRules:
 
 
 @dataclass(frozen=True, slots=True)
+class RelayVerdictChange:
+    record: RelayRecord
+    previous: RelayVerdict | None
+    current: RelayVerdict
+
+
+@dataclass(frozen=True, slots=True)
 class CrawlConfig:
     node_cap: int
     list_page_size: int
