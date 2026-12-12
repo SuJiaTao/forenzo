@@ -2,7 +2,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 
-from forenzo.core.crawler.constants import (
+from forenzo.core.directory.crawler.constants import (
     BASE_BACKOFF_S,
     CHILD_CAP,
     FETCH_TIMEOUT_S,
@@ -13,8 +13,10 @@ from forenzo.core.crawler.constants import (
     SEEDS,
     WORKERS,
 )
-from forenzo.core.crawler.fetch import fetch_relay_info, fetch_relay_lists
-from forenzo.core.crawler.model import (
+from forenzo.core.directory.crawler.fetch import fetch_relay_info, fetch_relay_lists
+from forenzo.core.directory.crawler.scheduler import HostScheduler
+from forenzo.core.directory.crawler.url import normalize_relay_url
+from forenzo.core.directory.model import (
     CrawlConfig,
     CrawlEvent,
     CrawlFinished,
@@ -26,8 +28,6 @@ from forenzo.core.crawler.model import (
     NodeInfoFetched,
     RelayUrl,
 )
-from forenzo.core.crawler.scheduler import HostScheduler
-from forenzo.core.crawler.url import normalize_relay_url
 
 _log = logging.getLogger(__name__)
 

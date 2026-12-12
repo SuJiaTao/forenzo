@@ -2,9 +2,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QAbstractItemView, QTableWidget, QTableWidgetItem
 
-from forenzo.core.crawler.model import CrawlEvent, FetchStatus, NodeDiscovered, NodeFetched, NodeInfoFetched, RelayUrl
-from forenzo.gui.crawler.node_table.constants import COLUMN_HEADERS, COLUMN_WIDTHS, Column
-from forenzo.gui.crawler.shared.constants import STATUS_FILL_COLORS, STATUS_TEXT, VIA_TEXT
+from forenzo.core.directory.model import CrawlEvent, FetchStatus, NodeDiscovered, NodeFetched, NodeInfoFetched, RelayUrl
+from forenzo.gui.directory.node_table.constants import COLUMN_HEADERS, COLUMN_WIDTHS, Column
+from forenzo.gui.directory.shared.constants import STATUS_FILL_COLORS, STATUS_TEXT, VIA_TEXT
 
 
 class NodeTable(QTableWidget):

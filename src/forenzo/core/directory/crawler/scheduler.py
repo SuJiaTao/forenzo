@@ -2,8 +2,8 @@ import asyncio
 import time
 from dataclasses import dataclass
 
-from forenzo.core.crawler.model import RelayUrl
-from forenzo.core.crawler.url import extract_host
+from forenzo.core.directory.crawler.url import extract_host
+from forenzo.core.directory.model import RelayUrl
 
 
 @dataclass(slots=True)

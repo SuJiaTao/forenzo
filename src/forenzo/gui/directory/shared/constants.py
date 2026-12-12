@@ -1,6 +1,6 @@
 from typing import Final
 
-from forenzo.core.crawler.model import FetchStatus, ListKind
+from forenzo.core.directory.model import FetchStatus, ListKind
 
 WINDOW_COLOR: Final = "#fbfbfb"
 BUTTON_COLOR: Final = "#e8e8e8"

@@ -6,8 +6,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMainWindow, QProgressBar, QPushButton, QSplitter, QVBoxLayout, QWidget
 
-from forenzo.core.crawler.model import CrawlConfig, CrawlEvent, CrawlFinished, CrawlFn, FetchStatus, NodeFetched
-from forenzo.gui.crawler.constants import (
+from forenzo.core.directory.model import CrawlConfig, CrawlEvent, CrawlFinished, CrawlFn, FetchStatus, NodeFetched
+from forenzo.gui.directory.constants import (
     CLOSE_TIMEOUT_MS,
     FAILED_TEXT,
     LOGGER_NAME,
@@ -19,9 +19,9 @@ from forenzo.gui.crawler.constants import (
     WINDOW_SIZE,
     WINDOW_TITLE,
 )
-from forenzo.gui.crawler.log_panel.panel import LogPanel
-from forenzo.gui.crawler.node_table.panel import NodeTable
-from forenzo.gui.crawler.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
+from forenzo.gui.directory.log_panel.panel import LogPanel
+from forenzo.gui.directory.node_table.panel import NodeTable
+from forenzo.gui.directory.shared.constants import HEADER_HEIGHT, LAYOUT_GAP
 from forenzo.gui.shared.background_task import BackgroundTask
 
 

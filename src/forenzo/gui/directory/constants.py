@@ -1,6 +1,6 @@
 from typing import Final
 
-from forenzo.gui.crawler.shared.constants import (
+from forenzo.gui.directory.shared.constants import (
     BORDER_RADIUS,
     BUTTON_COLOR,
     BUTTON_HOVER_COLOR,
@@ -17,7 +17,7 @@ from forenzo.gui.crawler.shared.constants import (
 )
 
 LOGGER_NAME: Final = "forenzo"
-WINDOW_TITLE: Final = "forenzo relay crawler"
+WINDOW_TITLE: Final = "forenzo relay directory"
 WINDOW_SIZE: Final = (1600, 1000)
 START_BUTTON_TEXT: Final = "Start crawl"
 START_BUTTON_WIDTH: Final = 150

@@ -1,6 +1,6 @@
 from typing import Final
 
-from forenzo.core.crawler.model import ListKind
+from forenzo.core.directory.model import ListKind
 
 SEEDS: Final = (
     "wss://relay.damus.io",

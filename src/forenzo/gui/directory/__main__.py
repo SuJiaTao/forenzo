@@ -1,7 +1,7 @@
 import sys
 
-from forenzo.core.crawler.crawl import build_default_config, crawl_relays
-from forenzo.gui.crawler.app import run_app
+from forenzo.core.directory.crawler.crawl import build_default_config, crawl_relays
+from forenzo.gui.directory.app import run_app
 
 
 def main() -> int:
