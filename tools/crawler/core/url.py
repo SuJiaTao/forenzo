@@ -13,7 +13,7 @@ def normalize_relay_url(raw: str) -> RelayUrl | None:
         return None
     scheme = parts.scheme.lower()
     host = parts.hostname
-    if scheme not in DEFAULT_PORTS or not host or _is_blocked(host):
+    if scheme not in DEFAULT_PORTS or not host or _is_blocked_host(host):
         return None
     netloc = f"[{host}]" if ":" in host else host
     if port is not None and port != DEFAULT_PORTS[scheme]:
@@ -22,7 +22,11 @@ def normalize_relay_url(raw: str) -> RelayUrl | None:
     return RelayUrl(urlunsplit((scheme, netloc, path, parts.query, "")))
 
 
-def _is_blocked(host: str) -> bool:
+def extract_host(url: RelayUrl) -> str:
+    return urlsplit(url).hostname or url
+
+
+def _is_blocked_host(host: str) -> bool:
     if f".{host}".endswith(BLOCKED_HOST_SUFFIXES):
         return True
     try:

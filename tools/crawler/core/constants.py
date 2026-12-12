@@ -1,5 +1,7 @@
 from typing import Final
 
+from tools.crawler.shared.model import ListKind
+
 SEEDS: Final = (
     "wss://purplepag.es",
     "wss://relay.damus.io",
@@ -15,3 +17,9 @@ WORKERS: Final = 10
 
 DEFAULT_PORTS: Final = {"ws": 80, "wss": 443}
 BLOCKED_HOST_SUFFIXES: Final = (".localhost", ".local", ".onion")
+
+LIST_TAG_NAMES: Final = {ListKind.RELAY_LIST: "r", ListKind.DM_RELAY_LIST: "relay"}
+TIMEOUT_REASON: Final = "timeout"
+TRANSIENT_MARKERS: Final = ("rate-limited", "timeout", "timed out", "too many", "429", "502", "503", "504")
+NIP11_ACCEPT: Final = "application/nostr+json"
+NIP11_MAX_BYTES: Final = 65536
