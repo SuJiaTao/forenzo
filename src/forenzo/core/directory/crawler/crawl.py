@@ -124,20 +124,23 @@ class _CrawlRun:
         self._events.put_nowait(None)
 
     async def _process_relay(self, node: NodeDiscovered) -> None:
-        info, fetch = await asyncio.gather(
+        info, (fetch, auth_challenged) = await asyncio.gather(
             fetch_relay_info(node.url, self._config.nip11_timeout_s),
             self._crawl_relay_lists(node),
         )
-        _log.info("%s: %s, %d events, %d attempts %s", node.url, fetch.status.name, fetch.event_count, fetch.attempts, fetch.reason or "")
-        self._events.put_nowait(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason))
+        auth_text = ", auth challenged" if auth_challenged else ""
+        _log.info(
+            "%s: %s, %d events, %d attempts%s %s", node.url, fetch.status.name, fetch.event_count, fetch.attempts, auth_text, fetch.reason or ""
+        )
+        self._events.put_nowait(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason, auth_challenged))
         self._events.put_nowait(NodeInfoFetched(node.url, info))
 
-    async def _crawl_relay_lists(self, node: NodeDiscovered) -> ListFetch:
+    async def _crawl_relay_lists(self, node: NodeDiscovered) -> tuple[ListFetch, bool]:
         async with open_relay_list_reader(node.url) as reader:
             attempts, error = await self._connect_to_relay_with_retries(node.url, reader)
             if error is not None:
-                return _build_failed_list_fetch(0, attempts, error)
-            return await self._page_relay_lists(node, reader, attempts)
+                return _build_failed_list_fetch(0, attempts, error), reader.auth_challenged
+            return await self._page_relay_lists(node, reader, attempts), reader.auth_challenged
 
     async def _connect_to_relay_with_retries(self, url: RelayUrl, reader: RelayListReader) -> tuple[int, str | None]:
         attempt = 1

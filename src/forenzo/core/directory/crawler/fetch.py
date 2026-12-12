@@ -8,13 +8,18 @@ import nostr_sdk as ns
 
 from forenzo.core.directory.crawler.constants import LIST_TAG_NAMES, NIP11_ACCEPT, NIP11_MAX_BYTES, TIMEOUT_REASON, TRANSIENT_MARKERS
 from forenzo.core.directory.crawler.url import normalize_relay_url
-from forenzo.core.directory.model import ListKind, ListPage, RelayInfo, RelayList, RelayUrl
+from forenzo.core.directory.model import ListKind, ListPage, RejectReason, RelayInfo, RelayList, RelayUrl
 
 
 class RelayListReader:
     def __init__(self, client: ns.Client, url: RelayUrl) -> None:
         self._client = client
         self._url = url
+        self._auth_challenged = False
+
+    @property
+    def auth_challenged(self) -> bool:
+        return self._auth_challenged
 
     async def connect_to_relay(self, timeout_s: float) -> str | None:
         try:
@@ -26,6 +31,12 @@ class RelayListReader:
         except ns.NostrSdkError.Generic as exc:
             return str(exc)
         return next(iter(output.failed.values()), None)
+
+    async def watch_for_auth_challenge(self, stream: ns.ClientNotificationStream) -> None:
+        while (notification := await stream.next()) is not None:
+            if isinstance(notification, ns.ClientNotification.MESSAGE) and notification.message.as_enum().is_auth():
+                self._auth_challenged = True
+                return
 
     async def fetch_relay_list_page(self, until: int | None, limit: int, timeout_s: float) -> ListPage:
         query = ns.Filter().kinds([ns.Kind(kind) for kind in ListKind]).limit(limit)
@@ -55,17 +66,29 @@ class RelayListReader:
 @asynccontextmanager
 async def open_relay_list_reader(url: RelayUrl) -> AsyncGenerator[RelayListReader]:
     client = ns.Client()
+    reader = RelayListReader(client, url)
+    watcher = asyncio.create_task(reader.watch_for_auth_challenge(client.notifications()))
     try:
-        yield RelayListReader(client, url)
+        yield reader
     finally:
+        watcher.cancel()
         await client.shutdown()
+        await asyncio.gather(watcher, return_exceptions=True)
 
 
 async def fetch_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:
     return await asyncio.to_thread(_request_relay_info, url, timeout_s)
 
 
+def classify_relay_rejection(reason: str) -> RejectReason | None:
+    lowered = reason.lower()
+    return next((rejection for rejection in RejectReason if f"{rejection.value}:" in lowered), None)
+
+
 def is_transient_error(error: str) -> bool:
+    rejection = classify_relay_rejection(error)
+    if rejection is not None:
+        return rejection is RejectReason.RATE_LIMITED
     lowered = error.lower()
     return any(marker in lowered for marker in TRANSIENT_MARKERS)
 
@@ -104,4 +127,6 @@ def _request_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:
         supported_nips=tuple(document.supported_nips() or ()),
         auth_required=bool(limitation and limitation.auth_required),
         payment_required=bool(limitation and limitation.payment_required),
+        restricted_writes=bool(limitation and limitation.restricted_writes),
+        min_pow_difficulty=(limitation.min_pow_difficulty if limitation else None) or 0,
     )

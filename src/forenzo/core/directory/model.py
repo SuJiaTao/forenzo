@@ -18,6 +18,18 @@ class FetchStatus(Enum):
     REFUSED = auto()
 
 
+class RejectReason(Enum):
+    AUTH_REQUIRED = "auth-required"
+    RESTRICTED = "restricted"
+    BLOCKED = "blocked"
+    RATE_LIMITED = "rate-limited"
+    POW = "pow"
+    INVALID = "invalid"
+    DUPLICATE = "duplicate"
+    MUTE = "mute"
+    ERROR = "error"
+
+
 @dataclass(frozen=True, slots=True)
 class NodeDiscovered:
     url: RelayUrl
@@ -33,6 +45,7 @@ class NodeFetched:
     event_count: int
     attempts: int
     reason: str | None
+    auth_challenged: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +55,8 @@ class RelayInfo:
     supported_nips: tuple[int, ...]
     auth_required: bool
     payment_required: bool
+    restricted_writes: bool
+    min_pow_difficulty: int
 
 
 @dataclass(frozen=True, slots=True)
