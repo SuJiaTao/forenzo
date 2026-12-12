@@ -9,6 +9,7 @@ import nostr_sdk as ns
 from forenzo.core.directory.crawler.constants import LIST_TAG_NAMES, NIP11_ACCEPT, NIP11_MAX_BYTES, TIMEOUT_REASON, TRANSIENT_MARKERS
 from forenzo.core.directory.crawler.url import normalize_relay_url
 from forenzo.core.directory.model import ListKind, ListPage, RejectReason, RelayInfo, RelayList, RelayUrl
+from forenzo.core.directory.rejection import classify_relay_rejection
 
 
 class RelayListReader:
@@ -80,11 +81,6 @@ async def fetch_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:
     return await asyncio.to_thread(_request_relay_info, url, timeout_s)
 
 
-def classify_relay_rejection(reason: str) -> RejectReason | None:
-    lowered = reason.lower()
-    return next((rejection for rejection in RejectReason if f"{rejection.value}:" in lowered), None)
-
-
 def is_transient_error(error: str) -> bool:
     rejection = classify_relay_rejection(error)
     if rejection is not None:
@@ -117,7 +113,8 @@ def _request_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:
     request = urllib.request.Request(url.replace("ws", "http", 1), headers={"Accept": NIP11_ACCEPT})  # noqa: S310
     try:
         with urllib.request.urlopen(request, timeout=timeout_s) as response:  # noqa: S310
-            document = ns.RelayInformationDocument.from_json(response.read(NIP11_MAX_BYTES).decode())
+            raw_json = response.read(NIP11_MAX_BYTES).decode()
+        document = ns.RelayInformationDocument.from_json(raw_json)
     except (OSError, ValueError, http.client.HTTPException, ns.NostrSdkError.Generic):
         return None
     limitation = document.limitation()
@@ -129,4 +126,5 @@ def _request_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:
         payment_required=bool(limitation and limitation.payment_required),
         restricted_writes=bool(limitation and limitation.restricted_writes),
         min_pow_difficulty=(limitation.min_pow_difficulty if limitation else None) or 0,
+        raw_json=raw_json,
     )

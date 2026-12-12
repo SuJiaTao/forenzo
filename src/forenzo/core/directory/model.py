@@ -57,6 +57,7 @@ class RelayInfo:
     payment_required: bool
     restricted_writes: bool
     min_pow_difficulty: int
+    raw_json: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +73,27 @@ class CrawlFinished:
 
 
 type CrawlEvent = NodeDiscovered | NodeFetched | NodeInfoFetched | CrawlFinished
+
+
+@dataclass(frozen=True, slots=True)
+class RelayCheck:
+    checked_at: int
+    status: FetchStatus
+    event_count: int
+    attempts: int
+    reason: str | None
+    auth_challenged: bool
+
+
+@dataclass(frozen=True, slots=True)
+class RelayRecord:
+    url: RelayUrl
+    first_seen_at: int
+    depth: int
+    parent: RelayUrl | None
+    via: ListKind | None
+    check: RelayCheck | None
+    info: RelayInfo | None
 
 
 @dataclass(frozen=True, slots=True)
