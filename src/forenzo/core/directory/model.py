@@ -16,6 +16,13 @@ class FetchStatus(Enum):
     PARTIAL = auto()
     GAVE_UP = auto()
     REFUSED = auto()
+    STOPPED = auto()
+
+
+class StopReason(Enum):
+    EXHAUSTED = auto()
+    GOAL_REACHED = auto()
+    REQUESTED = auto()
 
 
 class RejectReason(Enum):
@@ -70,9 +77,12 @@ class NodeInfoFetched:
 class CrawlFinished:
     node_count: int
     dropped_by_cap: int
+    aborted_count: int
+    stop_reason: StopReason
 
 
 type CrawlEvent = NodeDiscovered | NodeFetched | NodeInfoFetched | CrawlFinished
+type CrawlStopPredicate = Callable[[CrawlEvent], bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +110,7 @@ class RelayRecord:
 class CrawlConfig:
     seeds: tuple[RelayUrl, ...]
     node_cap: int
+    max_depth: int | None
     list_page_size: int
     saturation_pages: int
     max_pages_per_relay: int

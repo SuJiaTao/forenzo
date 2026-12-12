@@ -7,6 +7,7 @@ from forenzo.core.directory.crawler.constants import (
     CONNECT_TIMEOUT_S,
     LIST_PAGE_SIZE,
     MAX_CONNECT_RETRIES,
+    MAX_DEPTH,
     MAX_PAGES_PER_RELAY,
     MAX_RETRIES,
     MIN_INTERVAL_S,
@@ -25,6 +26,7 @@ from forenzo.core.directory.model import (
     CrawlConfig,
     CrawlEvent,
     CrawlFinished,
+    CrawlStopPredicate,
     FetchStatus,
     ListFetch,
     ListKind,
@@ -33,7 +35,9 @@ from forenzo.core.directory.model import (
     NodeFetched,
     NodeInfoFetched,
     RelayUrl,
+    StopReason,
 )
+from forenzo.core.shared.cancellation import CancelToken
 
 _log = logging.getLogger(__name__)
 
@@ -42,6 +46,7 @@ def build_default_config() -> CrawlConfig:
     return CrawlConfig(
         seeds=tuple(url for raw in SEEDS if (url := normalize_relay_url(raw)) is not None),
         node_cap=NODE_CAP,
+        max_depth=MAX_DEPTH,
         list_page_size=LIST_PAGE_SIZE,
         saturation_pages=SATURATION_PAGES,
         max_pages_per_relay=MAX_PAGES_PER_RELAY,
@@ -56,8 +61,14 @@ def build_default_config() -> CrawlConfig:
     )
 
 
-async def crawl_relays(config: CrawlConfig) -> AsyncIterator[CrawlEvent]:
-    run = _CrawlRun(config)
+def never_stop_crawl(_event: CrawlEvent) -> bool:
+    return False
+
+
+async def crawl_relays(
+    config: CrawlConfig, should_stop: CrawlStopPredicate = never_stop_crawl, token: CancelToken | None = None
+) -> AsyncIterator[CrawlEvent]:
+    run = _CrawlRun(config, should_stop, token or CancelToken())
     for seed in config.seeds:
         run.discover_relay(seed, 0, None, None)
     workers = [asyncio.create_task(run.process_pending_relays()) for _ in range(config.workers)]
@@ -68,8 +79,10 @@ async def crawl_relays(config: CrawlConfig) -> AsyncIterator[CrawlEvent]:
         for worker in workers:
             if worker.done() and (error := worker.exception()) is not None:
                 raise error
-        _log.info("crawl finished: %d nodes, %d dropped by cap", run.node_count, run.dropped_count)
-        yield CrawlFinished(node_count=run.node_count, dropped_by_cap=run.dropped_count)
+        _log.info(
+            "crawl finished (%s): %d nodes, %d dropped by cap, %d aborted", run.stop_reason.name, run.node_count, run.dropped_count, run.aborted_count
+        )
+        yield CrawlFinished(run.node_count, run.dropped_count, run.aborted_count, run.stop_reason)
     finally:
         for task in (*workers, finisher):
             task.cancel()
@@ -77,8 +90,12 @@ async def crawl_relays(config: CrawlConfig) -> AsyncIterator[CrawlEvent]:
 
 
 class _CrawlRun:
-    def __init__(self, config: CrawlConfig) -> None:
+    def __init__(self, config: CrawlConfig, should_stop: CrawlStopPredicate, token: CancelToken) -> None:
         self._config = config
+        self._should_stop = should_stop
+        self._token = token
+        self._goal_reached = False
+        self._aborted = 0
         self._scheduler = HostScheduler(config.min_interval_s, config.base_backoff_s)
         self._seen: set[RelayUrl] = set()
         self._dropped: set[RelayUrl] = set()
@@ -93,10 +110,28 @@ class _CrawlRun:
     def dropped_count(self) -> int:
         return len(self._dropped)
 
+    @property
+    def aborted_count(self) -> int:
+        return self._aborted
+
+    @property
+    def is_stopping(self) -> bool:
+        return self._goal_reached or self._token.is_soft_cancel_requested
+
+    @property
+    def stop_reason(self) -> StopReason:
+        if self._goal_reached:
+            return StopReason.GOAL_REACHED
+        if self._token.is_soft_cancel_requested:
+            return StopReason.REQUESTED
+        return StopReason.EXHAUSTED
+
     async def next_crawl_event(self) -> CrawlEvent | None:
         return await self._events.get()
 
     def discover_relay(self, url: RelayUrl, depth: int, parent: RelayUrl | None, via: ListKind | None) -> bool:
+        if self._config.max_depth is not None and depth > self._config.max_depth:
+            return False
         if url in self._seen or url in self._dropped:
             return False
         if len(self._seen) >= self._config.node_cap:
@@ -105,7 +140,7 @@ class _CrawlRun:
             return False
         node = NodeDiscovered(url=url, depth=depth, parent=parent, via=via)
         self._seen.add(url)
-        self._events.put_nowait(node)
+        self._emit_crawl_event(node)
         self._pending.put_nowait(node)
         return True
 
@@ -113,7 +148,10 @@ class _CrawlRun:
         while True:
             node = await self._pending.get()
             try:
-                await self._process_relay(node)
+                if self.is_stopping:
+                    self._aborted += 1
+                else:
+                    await self._process_relay(node)
             finally:
                 self._pending.task_done()
 
@@ -132,8 +170,14 @@ class _CrawlRun:
         _log.info(
             "%s: %s, %d events, %d attempts%s %s", node.url, fetch.status.name, fetch.event_count, fetch.attempts, auth_text, fetch.reason or ""
         )
-        self._events.put_nowait(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason, auth_challenged))
-        self._events.put_nowait(NodeInfoFetched(node.url, info))
+        self._emit_crawl_event(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason, auth_challenged))
+        self._emit_crawl_event(NodeInfoFetched(node.url, info))
+
+    def _emit_crawl_event(self, event: CrawlEvent) -> None:
+        self._events.put_nowait(event)
+        if not self._goal_reached and self._should_stop(event):
+            self._goal_reached = True
+            _log.info("crawl goal reached")
 
     async def _crawl_relay_lists(self, node: NodeDiscovered) -> tuple[ListFetch, bool]:
         async with open_relay_list_reader(node.url) as reader:
@@ -161,6 +205,9 @@ class _CrawlRun:
         until: int | None = None
         dry_pages = 0
         for _ in range(self._config.max_pages_per_relay):
+            if self.is_stopping:
+                _log.info("%s: stopped after %d events", node.url, len(seen_ids))
+                return ListFetch(FetchStatus.STOPPED, len(seen_ids), attempts, None)
             page, page_attempts = await self._fetch_relay_list_page_with_retries(node.url, reader, until)
             attempts += page_attempts
             new_ids = page.event_ids - seen_ids

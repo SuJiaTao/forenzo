@@ -7,6 +7,7 @@ SEEDS: Final = (
     "wss://nos.lol",
 )
 NODE_CAP: Final = 2**14
+MAX_DEPTH: Final[int | None] = None
 LIST_PAGE_SIZE: Final = 100
 SATURATION_PAGES: Final = 3
 MAX_PAGES_PER_RELAY: Final = 50
