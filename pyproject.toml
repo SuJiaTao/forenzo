@@ -50,8 +50,28 @@ select = [
     "ARG",
     "PERF",
     "FBT",
+    "TID251",
 ]
 ignore = ["TRY003"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"socket".msg = "network access goes through forenzo.core.network"
+"ssl".msg = "network access goes through forenzo.core.network"
+"urllib.request".msg = "network access goes through forenzo.core.network"
+"http.client.HTTPConnection".msg = "network access goes through forenzo.core.network"
+"http.client.HTTPSConnection".msg = "network access goes through forenzo.core.network"
+"asyncio.open_connection".msg = "network access goes through forenzo.core.network"
+"PySide6.QtNetwork".msg = "network access goes through forenzo.core.network"
+"PySide6.QtGui.QDesktopServices".msg = "network access goes through forenzo.core.network"
+"nostr_sdk.Client".msg = "relay access goes through forenzo.core.network.relay_reader"
+"nostr_sdk.ClientBuilder".msg = "relay access goes through forenzo.core.network.relay_reader"
+"nostr_sdk.Relay".msg = "relay access goes through forenzo.core.network.relay_reader"
+"nostr_sdk.NostrConnect".msg = "relay access goes through forenzo.core.network.relay_reader"
+"nostr_sdk.NostrWalletConnect".msg = "relay access goes through forenzo.core.network.relay_reader"
+
+[tool.ruff.lint.per-file-ignores]
+"src/forenzo/core/network/**" = ["TID251"]
+"tools/update_tlds.py" = ["TID251"]
 
 [tool.basedpyright]
 typeCheckingMode = "strict"
