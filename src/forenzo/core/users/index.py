@@ -1,6 +1,7 @@
+from forenzo.core.sampler.constants import PROFILE_KIND
 from forenzo.core.sampler.model import Sighting
 from forenzo.core.users.model import UserRecord
-from forenzo.core.users.profile import read_profile_created_at
+from forenzo.core.users.profile import read_event_kind, read_profile_created_at
 
 
 class UserIndex:
@@ -10,7 +11,9 @@ class UserIndex:
     def snapshot_user_keys(self) -> frozenset[str]:
         return frozenset(self._records)
 
-    def record_user_sighting(self, sighting: Sighting, now: float) -> UserRecord:
+    def record_user_sighting(self, sighting: Sighting, now: float) -> UserRecord | None:
+        if read_event_kind(sighting.raw_json) != PROFILE_KIND:
+            return self._record_relay_list(sighting)
         created_at = read_profile_created_at(sighting.raw_json)
         record = self._records.get(sighting.key)
         if record is None:
@@ -30,3 +33,13 @@ class UserIndex:
 
     def clear_user_index(self) -> None:
         self._records.clear()
+
+    def _record_relay_list(self, sighting: Sighting) -> UserRecord | None:
+        record = self._records.get(sighting.key)
+        if record is None:
+            return None
+        kind = read_event_kind(sighting.raw_json)
+        current = record.relay_list_jsons.get(kind)
+        if current is None or read_profile_created_at(sighting.raw_json) > read_profile_created_at(current):
+            record.relay_list_jsons[kind] = sighting.raw_json
+        return record

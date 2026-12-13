@@ -2,7 +2,6 @@ from typing import Final
 
 DISPLAY_NAME_FIELDS: Final = ("display_name", "name")
 DISPLAY_NAME_MAX_LENGTH: Final = 64
-STRIPPED_CATEGORIES: Final = frozenset({"Cc", "Cf"})
 PROXY_TAG_NAME: Final = "proxy"
 ABOUT_FIELD: Final = "about"
 PROFILE_FIELD_LABELS: Final = (
@@ -13,9 +12,33 @@ PROFILE_FIELD_LABELS: Final = (
     ("birthday", "birthday"),
     ("fediverse", "fediverse"),
 )
-BIRTHDAY_PARTS: Final = ("year", "month", "day")
-KEPT_CONTROLS: Final = frozenset("\n\t")
-BIDI_CONTROLS: Final = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
-PROFILE_SECTION_SEPARATOR: Final = "\n\n"
+BIRTHDAY_DAY_KEY: Final = "day"
+BIRTHDAY_MONTH_KEY: Final = "month"
+BIRTHDAY_YEAR_KEY: Final = "year"
+BIRTHDAY_DAY_RANGE: Final = range(1, 32)
+BIRTHDAY_MONTH_RANGE: Final = range(1, 13)
+BIRTHDAY_YEAR_RANGE: Final = range(1, 10000)
+MONTH_NAMES: Final = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 PICTURE_FIELD: Final = "picture"
 BANNER_FIELD: Final = "banner"
+OUTBOX_LABEL: Final = "outbox"
+INBOX_LABEL: Final = "inbox"
+DM_LABEL: Final = "DM"
+READ_MARKER: Final = "read"
+WRITE_MARKER: Final = "write"
+RELAY_ROW_LIMIT: Final = 8
+RELAY_ROW_SEPARATOR: Final = ", "
+RELAY_OVERFLOW_TEXT: Final = "+{count} more"

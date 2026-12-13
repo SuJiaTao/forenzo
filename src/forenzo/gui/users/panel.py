@@ -104,7 +104,8 @@ class UserPanel(QWidget):
         self._clear_button.setEnabled(not running)
 
     def _show_user_sighting(self, sighting: Sighting) -> None:
-        record = self._index.record_user_sighting(sighting, time.time())
+        if (record := self._index.record_user_sighting(sighting, time.time())) is None:
+            return
         if (card := self._cards.get(record.pubkey)) is not None:
             card.show_user_record(record)
         else:

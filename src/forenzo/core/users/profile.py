@@ -1,23 +1,26 @@
 import json
-import unicodedata
 from typing import cast
 
 from forenzo.core.content.format import format_short_npub
 from forenzo.core.media.url import is_fetchable_media_url
+from forenzo.core.shared.text import sanitize_display_text, sanitize_inline_text
 from forenzo.core.users.constants import (
     ABOUT_FIELD,
     BANNER_FIELD,
-    BIDI_CONTROLS,
-    BIRTHDAY_PARTS,
+    BIRTHDAY_DAY_KEY,
+    BIRTHDAY_DAY_RANGE,
+    BIRTHDAY_MONTH_KEY,
+    BIRTHDAY_MONTH_RANGE,
+    BIRTHDAY_YEAR_KEY,
+    BIRTHDAY_YEAR_RANGE,
     DISPLAY_NAME_FIELDS,
     DISPLAY_NAME_MAX_LENGTH,
-    KEPT_CONTROLS,
+    MONTH_NAMES,
     PICTURE_FIELD,
     PROFILE_FIELD_LABELS,
-    PROFILE_SECTION_SEPARATOR,
     PROXY_TAG_NAME,
-    STRIPPED_CATEGORIES,
 )
+from forenzo.core.users.model import ProfileSummary
 
 
 def read_profile_created_at(raw_json: str) -> int:
@@ -25,31 +28,41 @@ def read_profile_created_at(raw_json: str) -> int:
     return created_at if isinstance(created_at, int) else 0
 
 
+def read_event_kind(raw_json: str) -> int:
+    kind = _read_event_object(raw_json).get("kind")
+    return kind if isinstance(kind, int) else -1
+
+
 def read_display_name(raw_json: str) -> str:
     event = _read_event_object(raw_json)
     profile = _read_profile_content(event.get("content"))
     for field in DISPLAY_NAME_FIELDS:
         value = profile.get(field)
-        if isinstance(value, str) and (name := clean_profile_text(value)):
+        if isinstance(value, str) and (name := sanitize_inline_text(value)[:DISPLAY_NAME_MAX_LENGTH]):
             return name
     pubkey = event.get("pubkey")
     return format_short_npub(bytes.fromhex(pubkey if isinstance(pubkey, str) else ""))
 
 
-def format_profile_summary(raw_json: str) -> str:
+def read_profile_summary(raw_json: str) -> ProfileSummary:
     profile = _read_profile_content(_read_event_object(raw_json).get("content"))
-    parts: list[str] = []
     about = profile.get(ABOUT_FIELD)
-    if isinstance(about, str) and (cleaned := clean_about_text(about)):
-        parts.append(cleaned)
-    fields = [f"{label}: {value}" for key, label in PROFILE_FIELD_LABELS if (value := _format_profile_field(profile.get(key)))]
-    if fields:
-        parts.append("\n".join(fields))
-    return PROFILE_SECTION_SEPARATOR.join(parts)
+    fields = tuple((label, value) for key, label in PROFILE_FIELD_LABELS if (value := _format_profile_field(profile.get(key))))
+    return ProfileSummary(sanitize_display_text(about) if isinstance(about, str) else "", fields)
 
 
-def clean_about_text(text: str) -> str:
-    return "".join(char for char in text if char in KEPT_CONTROLS or (unicodedata.category(char) != "Cc" and char not in BIDI_CONTROLS)).strip()
+def format_profile_birthday(birthday: dict[str, object]) -> str:
+    day = _read_birthday_part(birthday.get(BIRTHDAY_DAY_KEY), BIRTHDAY_DAY_RANGE)
+    month = _read_birthday_part(birthday.get(BIRTHDAY_MONTH_KEY), BIRTHDAY_MONTH_RANGE)
+    year = _read_birthday_part(birthday.get(BIRTHDAY_YEAR_KEY), BIRTHDAY_YEAR_RANGE)
+    parts: list[str] = []
+    if month is not None:
+        if day is not None:
+            parts.append(str(day))
+        parts.append(MONTH_NAMES[month - 1])
+    if year is not None:
+        parts.append(str(year))
+    return " ".join(parts)
 
 
 def is_bridged_profile(tags: tuple[tuple[str, ...], ...]) -> bool:
@@ -59,10 +72,6 @@ def is_bridged_profile(tags: tuple[tuple[str, ...], ...]) -> bool:
 def read_profile_media_urls(raw_json: str) -> tuple[str | None, str | None]:
     profile = _read_profile_content(_read_event_object(raw_json).get("content"))
     return _read_fetchable_url(profile.get(PICTURE_FIELD)), _read_fetchable_url(profile.get(BANNER_FIELD))
-
-
-def clean_profile_text(text: str) -> str:
-    return "".join(char for char in text if unicodedata.category(char) not in STRIPPED_CATEGORIES).strip()[:DISPLAY_NAME_MAX_LENGTH]
 
 
 def _read_event_object(raw_json: str) -> dict[str, object]:
@@ -81,12 +90,15 @@ def _read_profile_content(value: object) -> dict[str, object]:
 
 def _format_profile_field(value: object) -> str:
     if isinstance(value, str):
-        return clean_about_text(value)
+        return sanitize_inline_text(value)
     if isinstance(value, dict):
-        birthday = cast(dict[str, object], value)
-        return "-".join(str(part) for key in BIRTHDAY_PARTS if isinstance(part := birthday.get(key), int))
+        return format_profile_birthday(cast(dict[str, object], value))
     return ""
 
 
 def _read_fetchable_url(value: object) -> str | None:
     return value if isinstance(value, str) and is_fetchable_media_url(value) else None
+
+
+def _read_birthday_part(value: object, valid: range) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value in valid else None

@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from forenzo.core.directory.model import RelayUrl
 
@@ -12,3 +12,10 @@ class UserRecord:
     first_seen: float
     last_seen: float
     sighting_count: int
+    relay_list_jsons: dict[int, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class ProfileSummary:
+    about: str
+    fields: tuple[tuple[str, str], ...]

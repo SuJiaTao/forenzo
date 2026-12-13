@@ -2,7 +2,7 @@ import time
 from typing import cast
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QFontDatabase
+from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from forenzo.assets.icons import load_bootstrap_icon
@@ -13,7 +13,8 @@ from forenzo.core.identicon.derive import derive_identicon_spec
 from forenzo.core.identicon.model import HsvColor
 from forenzo.core.media.palette import pick_dominant_color
 from forenzo.core.users.model import UserRecord
-from forenzo.core.users.profile import format_profile_summary, is_bridged_profile, read_display_name, read_profile_media_urls
+from forenzo.core.users.profile import is_bridged_profile, read_display_name, read_profile_media_urls, read_profile_summary
+from forenzo.core.users.relays import read_relay_list_rows
 from forenzo.gui.identicon.label import build_identicon_label, show_avatar_image
 from forenzo.gui.media.fetch_button import MediaFetchButton
 from forenzo.gui.media.fetcher import MediaFetcher, MediaImageResults
@@ -29,7 +30,8 @@ from forenzo.gui.shared.constants import (
 from forenzo.gui.shared.icon_switch import IconSwitch
 from forenzo.gui.shared.wrapping_text_view import WrappingTextView
 from forenzo.gui.users.banner_frame import BannerFrame
-from forenzo.gui.users.constants import BRIDGED_LABEL, NAME_COLOR_STYLE, USER_AVATAR_SIZE
+from forenzo.gui.users.constants import BRIDGED_LABEL, JSON_BLOCK_SEPARATOR, NAME_COLOR_STYLE, USER_AVATAR_SIZE
+from forenzo.gui.users.profile_view import ProfileFieldsView
 
 
 class UserCard(QWidget):
@@ -56,15 +58,22 @@ class UserCard(QWidget):
         self._show_title_color(base)
         self._profile_json = record.profile_json
         self._json_toggle = IconSwitch(load_bootstrap_icon(CONTENT_ICON_NAME), load_bootstrap_icon(JSON_ICON_NAME), JSON_TOGGLE_SIZE)
-        self._json_toggle.toggled.connect(self._swap_profile_text)
-        self._text_view = WrappingTextView()
+        self._json_toggle.toggled.connect(self._show_profile_page)
+        self._fields_view = ProfileFieldsView()
+        self._json_view = WrappingTextView()
+        self._json_view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.addWidget(self._fields_view)
+        body_layout.addWidget(self._json_view)
         self._relay_view = WrappingTextView(Qt.AlignmentFlag.AlignRight)
         banner_color = QColor.fromHsvF(base.hue, base.saturation, base.value)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(LAYOUT_GAP)
-        self._banner = BannerFrame(self._text_view, self._avatar, title, self._media_button, self._json_toggle, banner_color)
+        self._banner = BannerFrame(body, self._avatar, title, self._media_button, self._json_toggle, banner_color)
         layout.addWidget(self._banner)
         layout.addWidget(self._relay_view)
         self.show_user_record(record)
@@ -79,18 +88,19 @@ class UserCard(QWidget):
         self._name_label.setText(read_display_name(record.profile_json))
         self._meta_label.setText(TITLE_SEPARATOR.join(parts))
         self._profile_json = record.profile_json
-        self._swap_profile_text()
+        self._fields_view.show_profile_summary(read_profile_summary(record.profile_json), read_relay_list_rows(record.relay_list_jsons))
+        self._json_view.setPlainText(
+            JSON_BLOCK_SEPARATOR.join(format_event_json(raw) for raw in (record.profile_json, *record.relay_list_jsons.values()))
+        )
+        self._show_profile_page()
         self._relay_view.setPlainText(RELAY_SEPARATOR.join(record.relay_urls))
         if self._media_button.isEnabled():
             self._media_button.setVisible(any(read_profile_media_urls(record.profile_json)))
 
-    def _swap_profile_text(self) -> None:
-        if self._json_toggle.isChecked():
-            self._text_view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-            self._text_view.setPlainText(format_event_json(self._profile_json))
-        else:
-            self._text_view.setFont(QFont())
-            self._text_view.setPlainText(format_profile_summary(self._profile_json))
+    def _show_profile_page(self) -> None:
+        json_shown = self._json_toggle.isChecked()
+        self._json_view.setVisible(json_shown)
+        self._fields_view.setVisible(not json_shown)
 
     def _request_media_images(self) -> None:
         self._media_button.show_media_fetching()

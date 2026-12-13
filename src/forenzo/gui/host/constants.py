@@ -10,6 +10,7 @@ from forenzo.gui.shared.constants import (
     CARD_BORDER_RADIUS,
     CARD_BORDER_WIDTH,
     COMBO_DROP_DOWN_WIDTH,
+    FIELD_TABLE_OBJECT_NAME,
     HOVER_OUTLINE_COLOR,
     IDENTICON_OBJECT_NAME,
     LIST_ITEM_PADDING,
@@ -57,6 +58,7 @@ QListView {{
 QPlainTextEdit {{ background: {WINDOW_COLOR}; border: 1px solid {OUTLINE_COLOR}; border-radius: {BORDER_RADIUS}px; }}
 QTextEdit#{TEXT_VIEW_OBJECT_NAME} {{ background: transparent; }}
 QLabel#{IDENTICON_OBJECT_NAME} {{ border: {CARD_BORDER_WIDTH}px solid {CARD_BORDER_COLOR}; border-radius: {CARD_BORDER_RADIUS}px; }}
+QFrame#{FIELD_TABLE_OBJECT_NAME} {{ border: {CARD_BORDER_WIDTH}px solid {CARD_BORDER_COLOR}; border-radius: {CARD_BORDER_RADIUS}px; }}
 QSplitter::handle {{ background: {WINDOW_COLOR}; }}
 QTabWidget::pane {{ border: none; }}
 QTabBar::tab {{

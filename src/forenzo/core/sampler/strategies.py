@@ -6,7 +6,7 @@ from typing import cast, override
 import nostr_sdk as ns
 
 from forenzo.core.directory.crawler.fetch import RelayReader
-from forenzo.core.directory.model import CrawlConfig, RelayUrl
+from forenzo.core.directory.model import CrawlConfig, ListKind, RelayUrl
 from forenzo.core.sampler.constants import EVENTS_PER_RELAY, NOTE_KIND, NOTES_PER_RELAY, PROFILE_KIND, SAMPLE_KINDS, SAMPLE_WINDOW_S
 from forenzo.core.sampler.model import SampleStrategy, SlotWaiter
 
@@ -46,8 +46,21 @@ class UserSampleStrategy(SampleStrategy):
         newest = _select_newest_profiles(profiles)
         resolved = [profile for profile in newest if _read_profile_object(profile).get("bot") is not True]
         unresolved = len(authors.keys() - {profile.author().to_hex() for profile in newest})
-        _log.info("%s: %d authors, %d unresolved, %d declared bots", url, len(authors), unresolved, len(newest) - len(resolved))
-        return resolved, profile_error or note_error
+        relay_lists: list[ns.Event] = []
+        if resolved:
+            await wait_for_slot()
+            list_query = ns.Filter().kinds([ns.Kind(kind) for kind in ListKind]).authors([profile.author() for profile in resolved])
+            list_events, _ = await reader.fetch_event_page(list_query, self._page_timeout_s)
+            relay_lists = _select_newest_relay_lists(list_events)
+        _log.info(
+            "%s: %d authors, %d unresolved, %d declared bots, %d relay lists",
+            url,
+            len(authors),
+            unresolved,
+            len(newest) - len(resolved),
+            len(relay_lists),
+        )
+        return resolved + relay_lists, profile_error or note_error
 
     @override
     def read_sample_key(self, event: ns.Event) -> str:
@@ -74,6 +87,16 @@ def _select_newest_profiles(profiles: list[ns.Event]) -> list[ns.Event]:
         current = newest.get(author)
         if _read_profile_object(profile) and (current is None or profile.created_at().as_secs() > current.created_at().as_secs()):
             newest[author] = profile
+    return list(newest.values())
+
+
+def _select_newest_relay_lists(events: list[ns.Event]) -> list[ns.Event]:
+    newest: dict[tuple[str, int], ns.Event] = {}
+    for event in events:
+        key = (event.author().to_hex(), event.kind().as_u16())
+        current = newest.get(key)
+        if current is None or event.created_at().as_secs() > current.created_at().as_secs():
+            newest[key] = event
     return list(newest.values())
 
 

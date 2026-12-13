@@ -29,6 +29,7 @@ CARD_BORDER_COLOR: Final = "#d0d0d0"
 CARD_PADDING: Final = 8
 CARD_SPACING: Final = 12
 IDENTICON_OBJECT_NAME: Final = "identicon"
+FIELD_TABLE_OBJECT_NAME: Final = "fieldTable"
 IDENTICON_SIZE: Final = 40
 RELAY_SEPARATOR: Final = ", "
 TITLE_SEPARATOR: Final = " \u00b7 "
