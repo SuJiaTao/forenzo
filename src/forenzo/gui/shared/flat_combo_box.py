@@ -8,9 +8,8 @@ from forenzo.gui.shared.constants import (
     COMBO_ARROW_HEIGHT,
     COMBO_ARROW_WIDTH,
     COMBO_DROP_DOWN_WIDTH,
-    HOVER_OUTLINE_COLOR,
-    OUTLINE_COLOR,
 )
+from forenzo.gui.theme.current import current_theme
 
 
 class FlatComboBox(QComboBox):
@@ -20,7 +19,8 @@ class FlatComboBox(QComboBox):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(HOVER_OUTLINE_COLOR if self.isEnabled() and self.underMouse() else OUTLINE_COLOR))
+        theme = current_theme()
+        painter.setBrush(QColor(theme.outline_hover if self.isEnabled() and self.underMouse() else theme.outline))
         center = QPointF(self.width() - COMBO_DROP_DOWN_WIDTH / 2, self.height() / 2)
         painter.drawPolygon(
             QPolygonF(

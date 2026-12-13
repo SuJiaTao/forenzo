@@ -5,7 +5,8 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from forenzo.gui.directory.relay_list.constants import RELAY_ICON_SIZE, RELAY_ITEM_PADDING
-from forenzo.gui.shared.constants import CARD_BORDER_COLOR, CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, HOVER_OUTLINE_COLOR, LAYOUT_GAP, OUTLINE_COLOR
+from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, LAYOUT_GAP
+from forenzo.gui.theme.current import current_theme
 
 _INSET = CARD_BORDER_WIDTH + RELAY_ITEM_PADDING
 
@@ -38,8 +39,9 @@ class RelayItemDelegate(QStyledItemDelegate):
 
 
 def _pick_outline_color(state: QStyle.StateFlag) -> str:
+    theme = current_theme()
     if state & QStyle.StateFlag.State_Selected:
-        return HOVER_OUTLINE_COLOR
+        return theme.outline_hover
     if state & QStyle.StateFlag.State_MouseOver:
-        return OUTLINE_COLOR
-    return CARD_BORDER_COLOR
+        return theme.outline
+    return theme.card_border

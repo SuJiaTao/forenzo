@@ -8,10 +8,11 @@ from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
 from forenzo.gui.directory.constants import RELAY_CARD_ICON_SIZE, RELAY_CARD_OBJECT_NAME, RELAY_CARD_STYLE
 from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.identicon.label import build_identicon_label
-from forenzo.gui.shared.constants import CARD_BORDER_COLOR, CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, CARD_PADDING, LAYOUT_GAP
+from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, CARD_PADDING, LAYOUT_GAP
 from forenzo.gui.shared.field_table import FieldTable
 from forenzo.gui.shared.json_switch_view import JsonSwitchView
 from forenzo.gui.shared.title_block import TitleBlock
+from forenzo.gui.theme.current import current_theme
 
 
 class RelayCard(QFrame):
@@ -22,7 +23,7 @@ class RelayCard(QFrame):
             RELAY_CARD_STYLE.format(
                 name=RELAY_CARD_OBJECT_NAME,
                 width=CARD_BORDER_WIDTH,
-                border=CARD_BORDER_COLOR,
+                border=current_theme().card_border,
                 radius=CARD_BORDER_RADIUS,
             )
         )

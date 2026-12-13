@@ -13,7 +13,6 @@ MEDIA_FETCH_WORKERS: Final = 2
 MEDIA_THREAD_PREFIX: Final = "media-fetch"
 MEDIA_BUTTON_SIZE: Final = 24
 MEDIA_ICON_SIZE: Final = 14
-MEDIA_BUTTON_COLOR: Final = "#ffffff"
 FETCH_ICON_NAME: Final = "file-arrow-down"
 FETCHING_ICON_NAME: Final = "hourglass-split"
 MEDIA_STATUS_ICONS: Final = {

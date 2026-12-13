@@ -1,7 +1,6 @@
 import time
 from typing import cast
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -11,22 +10,22 @@ from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.core.media.palette import pick_dominant_color
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.profile import is_bridged_profile, read_display_name, read_profile_media_urls, read_profile_summary
-from forenzo.core.users.relays import read_relay_list_rows
+from forenzo.core.users.relays import read_relay_list_urls
 from forenzo.gui.identicon.label import build_identicon_label, show_avatar_image
 from forenzo.gui.media.fetch_button import MediaFetchButton
 from forenzo.gui.media.fetcher import MediaFetcher, MediaImageResults
 from forenzo.gui.media.image import pick_worst_media_result, read_image_pixels
-from forenzo.gui.shared.constants import LAYOUT_GAP, RELAY_SEPARATOR, TITLE_SEPARATOR
+from forenzo.gui.shared.constants import LAYOUT_GAP, TITLE_SEPARATOR
 from forenzo.gui.shared.json_switch_view import JsonSwitchView
+from forenzo.gui.shared.relay_strip import RelayDescriber, RelayStrip
 from forenzo.gui.shared.title_block import TitleBlock
-from forenzo.gui.shared.wrapping_text_view import WrappingTextView
 from forenzo.gui.users.banner_frame import BannerFrame
 from forenzo.gui.users.constants import BRIDGED_LABEL, JSON_BLOCK_SEPARATOR, USER_AVATAR_SIZE
 from forenzo.gui.users.profile_view import ProfileFieldsView
 
 
 class UserCard(QWidget):
-    def __init__(self, record: UserRecord, fetcher: MediaFetcher) -> None:
+    def __init__(self, record: UserRecord, fetcher: MediaFetcher, describe_relay: RelayDescriber) -> None:
         super().__init__()
         pubkey = bytes.fromhex(record.pubkey)
         base = TRUCHET_IDENTICON_STYLE.derive_identicon_drawing(pubkey).base
@@ -39,9 +38,9 @@ class UserCard(QWidget):
         self._title.setToolTip(format_npub(pubkey))
         self._title.show_title_color(base)
         self._profile_json = record.profile_json
-        self._fields_view = ProfileFieldsView()
+        self._fields_view = ProfileFieldsView(describe_relay)
         self._body = JsonSwitchView(self._fields_view)
-        self._relay_view = WrappingTextView(Qt.AlignmentFlag.AlignRight)
+        self._relay_strip = RelayStrip(describe_relay)
         banner_color = QColor.fromHsvF(base.hue, base.saturation, base.value)
 
         layout = QVBoxLayout(self)
@@ -49,7 +48,7 @@ class UserCard(QWidget):
         layout.setSpacing(LAYOUT_GAP)
         self._banner = BannerFrame(self._body, self._avatar, self._title, self._media_button, self._body.json_toggle, banner_color)
         layout.addWidget(self._banner)
-        layout.addWidget(self._relay_view)
+        layout.addWidget(self._relay_strip)
         self.show_user_record(record)
 
     def show_user_record(self, record: UserRecord) -> None:
@@ -61,11 +60,11 @@ class UserCard(QWidget):
             parts.append(BRIDGED_LABEL)
         self._title.show_title_text(read_display_name(record.profile_json), TITLE_SEPARATOR.join(parts))
         self._profile_json = record.profile_json
-        self._fields_view.show_profile_summary(read_profile_summary(record.profile_json), read_relay_list_rows(record.relay_list_jsons))
+        self._fields_view.show_profile_summary(read_profile_summary(record.profile_json), read_relay_list_urls(record.relay_list_jsons))
         self._body.show_json_text(
             JSON_BLOCK_SEPARATOR.join(format_event_json(raw) for raw in (record.profile_json, *record.relay_list_jsons.values()))
         )
-        self._relay_view.setPlainText(RELAY_SEPARATOR.join(record.relay_urls))
+        self._relay_strip.show_relay_urls(record.relay_urls)
         if self._media_button.isEnabled():
             self._media_button.setVisible(any(read_profile_media_urls(record.profile_json)))
 

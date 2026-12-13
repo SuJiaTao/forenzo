@@ -10,7 +10,8 @@ from forenzo.gui.directory.constants import OLDEST_FIRST_VERDICTS
 from forenzo.gui.directory.relay_list.constants import FILTER_TEXT_SEPARATOR, RELAY_FILTER_ROLE, RELAY_ICON_SIZE
 from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.identicon.paint import render_outlined_identicon_image
-from forenzo.gui.shared.constants import CARD_BORDER_COLOR, CARD_BORDER_RADIUS, CARD_BORDER_WIDTH
+from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH
+from forenzo.gui.theme.current import current_theme
 
 _ROOT_INDEX: Final = QModelIndex()
 
@@ -46,7 +47,7 @@ class RelayListModel(QAbstractListModel):
                     RELAY_ICON_SIZE,
                     CARD_BORDER_RADIUS,
                     self._pixel_ratio,
-                    (CARD_BORDER_COLOR, CARD_BORDER_WIDTH),
+                    (current_theme().card_border, CARD_BORDER_WIDTH),
                 )
             case _:
                 return None

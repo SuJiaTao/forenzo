@@ -28,6 +28,10 @@ class RelayDirectory:
     def select_relay_records_by_verdict(self, verdict: RelayVerdict) -> Mapping[RelayUrl, RelayRecord]:
         return MappingProxyType(self._index[verdict])
 
+    def find_relay_record(self, url: RelayUrl) -> RelayRecord | None:
+        verdict = self._find_relay_verdict(url)
+        return None if verdict is None else self._index[verdict][url]
+
     def reclassify_relay_records(self, rules: UsabilityRules) -> list[RelayVerdictChange]:
         self._rules = rules
         records = [record for bucket in self._index.values() for record in bucket.values()]

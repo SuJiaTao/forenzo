@@ -5,7 +5,8 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygon
 
 from forenzo.core.identicon.model import FilledPolygon, HsvColor, IdenticonDrawing
 from forenzo.core.identicon.style import IdenticonStyle
-from forenzo.gui.identicon.constants import IDENTICON_BACKGROUND, IDENTICON_CACHE_SIZE, PIE_ANGLE_SCALE, SUPERSAMPLE_FACTOR
+from forenzo.gui.identicon.constants import IDENTICON_CACHE_SIZE, PIE_ANGLE_SCALE, SUPERSAMPLE_FACTOR
+from forenzo.gui.theme.current import current_theme
 
 
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)
@@ -54,5 +55,5 @@ def paint_identicon_drawing(drawing: IdenticonDrawing, size: int, radius: float,
 
 def _to_qcolor(color: HsvColor | None) -> QColor:
     if color is None:
-        return QColor(IDENTICON_BACKGROUND)
+        return QColor(current_theme().identicon_background)
     return QColor.fromHsvF(color.hue, color.saturation, color.value)

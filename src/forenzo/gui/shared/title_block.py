@@ -1,9 +1,10 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-from forenzo.core.identicon.contrast import pick_contrast_text_color
-from forenzo.core.identicon.model import HsvColor
+from forenzo.core.identicon.contrast import pick_contrast_text_tone
+from forenzo.core.identicon.model import HsvColor, TextTone
 from forenzo.gui.shared.constants import LAYOUT_GAP, NAME_COLOR_STYLE
+from forenzo.gui.theme.current import current_theme
 
 
 class TitleBlock(QWidget):
@@ -28,6 +29,8 @@ class TitleBlock(QWidget):
         self._meta_label.setText(meta)
 
     def show_title_color(self, color: HsvColor) -> None:
-        style = NAME_COLOR_STYLE.format(color=pick_contrast_text_color(color))
+        theme = current_theme()
+        text = theme.text_dark if pick_contrast_text_tone(color) is TextTone.DARK else theme.text_light
+        style = NAME_COLOR_STYLE.format(color=text)
         for label in (self._name_label, self._meta_label):
             label.setStyleSheet(style)

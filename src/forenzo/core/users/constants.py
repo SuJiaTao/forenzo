@@ -39,6 +39,3 @@ INBOX_LABEL: Final = "inbox"
 DM_LABEL: Final = "DM"
 READ_MARKER: Final = "read"
 WRITE_MARKER: Final = "write"
-RELAY_ROW_LIMIT: Final = 8
-RELAY_ROW_SEPARATOR: Final = ", "
-RELAY_OVERFLOW_TEXT: Final = "+{count} more"

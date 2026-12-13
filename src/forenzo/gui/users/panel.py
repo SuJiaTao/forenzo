@@ -8,8 +8,9 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from forenzo.core.directory.model import RelayTrait, RelayVerdict
+from forenzo.core.directory.model import RelayTrait, RelayUrl, RelayVerdict
 from forenzo.core.directory.relay_directory import RelayDirectory
+from forenzo.core.directory.summary import read_relay_name
 from forenzo.core.directory.usability import collect_relay_traits
 from forenzo.core.sampler.constants import MAX_FOLLOWUP_RELAYS
 from forenzo.core.sampler.model import Sighting
@@ -17,6 +18,7 @@ from forenzo.core.sampler.sample import build_default_sampler_config, start_rela
 from forenzo.core.sampler.strategies import build_user_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.core.users.index import UserIndex
+from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.media.fetcher import MediaFetcher
 from forenzo.gui.shared.constants import CARD_SPACING, CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT, HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
 from forenzo.gui.users.constants import LAYOUT_DELAY_MS, USER_CARD_MIN_WIDTH
@@ -114,8 +116,14 @@ class UserPanel(QWidget):
         if (card := self._cards.get(record.pubkey)) is not None:
             card.show_user_record(record)
         else:
-            self._cards[record.pubkey] = UserCard(record, self._media_fetcher)
+            self._cards[record.pubkey] = UserCard(record, self._media_fetcher, self._describe_relay)
         self._layout_timer.start()
+
+    def _describe_relay(self, url: RelayUrl) -> str:
+        record = self._directory.find_relay_record(url)
+        name = read_relay_name(record) if record is not None else None
+        label = format_relay_label(url)
+        return f"{name}\n{label}" if name else label
 
     def _lay_out_user_cards(self) -> None:
         columns = max(1, (self._scroll.viewport().width() + CARD_SPACING) // (USER_CARD_MIN_WIDTH + CARD_SPACING))

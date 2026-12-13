@@ -4,7 +4,8 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton
 
-from forenzo.gui.shared.constants import BUTTON_PRESSED_COLOR, CARD_BORDER_COLOR, CARD_BORDER_WIDTH, SWITCH_ICON_SIZE, WINDOW_COLOR
+from forenzo.gui.shared.constants import CARD_BORDER_WIDTH, SWITCH_ICON_SIZE
+from forenzo.gui.theme.current import current_theme
 
 
 class IconSwitch(QAbstractButton):
@@ -23,11 +24,12 @@ class IconSwitch(QAbstractButton):
         active_index = int(self.isChecked())
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor(CARD_BORDER_COLOR), CARD_BORDER_WIDTH))
-        painter.setBrush(QColor(WINDOW_COLOR))
+        theme = current_theme()
+        painter.setPen(QPen(QColor(theme.card_border), CARD_BORDER_WIDTH))
+        painter.setBrush(QColor(theme.window))
         painter.drawRoundedRect(outline, radius, radius)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(BUTTON_PRESSED_COLOR))
+        painter.setBrush(QColor(theme.control_pressed))
         painter.drawRoundedRect(outline.adjusted(active_index * segment_width, 0, (active_index - 1) * segment_width, 0), radius, radius)
         for index, icon in enumerate(self._icons):
             segment = outline.adjusted(index * segment_width, 0, (index - 1) * segment_width, 0)

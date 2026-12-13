@@ -11,12 +11,12 @@ from forenzo.gui.media.constants import (
     FETCH_TOOLTIP,
     FETCHING_ICON_NAME,
     FETCHING_TOOLTIP,
-    MEDIA_BUTTON_COLOR,
     MEDIA_BUTTON_SIZE,
     MEDIA_ICON_SIZE,
     MEDIA_STATUS_ICONS,
     MEDIA_STATUS_TOOLTIP,
 )
+from forenzo.gui.theme.current import current_theme
 
 
 class MediaFetchButton(QAbstractButton):
@@ -45,7 +45,7 @@ class MediaFetchButton(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(MEDIA_BUTTON_COLOR))
+        painter.setBrush(QColor(current_theme().media_disc))
         painter.drawEllipse(QRectF(self.rect()))
         target = QRectF(0, 0, MEDIA_ICON_SIZE, MEDIA_ICON_SIZE)
         target.moveCenter(QRectF(self.rect()).center())

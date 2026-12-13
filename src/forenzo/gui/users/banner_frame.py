@@ -5,7 +5,8 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPaintEvent, Q
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from forenzo.gui.media.image import find_cover_source_rect
-from forenzo.gui.shared.constants import CARD_BORDER_COLOR, CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, CARD_OVERLAY_GAP, CARD_PADDING
+from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, CARD_OVERLAY_GAP, CARD_PADDING
+from forenzo.gui.theme.current import current_theme
 from forenzo.gui.users.constants import BANNER_HEIGHT
 
 
@@ -60,5 +61,5 @@ class BannerFrame(QWidget):
         else:
             painter.drawImage(banner, self._banner_image, find_cover_source_rect(QSizeF(self._banner_image.size()), banner.size()))
         painter.setClipRegion(QRegion(self.rect()).subtracted(QRegion(self._corner.geometry().adjusted(-CARD_OVERLAY_GAP, 0, CARD_OVERLAY_GAP, 0))))
-        painter.setPen(QPen(QColor(CARD_BORDER_COLOR), CARD_BORDER_WIDTH))
+        painter.setPen(QPen(QColor(current_theme().card_border), CARD_BORDER_WIDTH))
         painter.drawPath(outline)

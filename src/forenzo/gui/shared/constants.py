@@ -1,13 +1,5 @@
 from typing import Final
 
-WINDOW_COLOR: Final = "#fbfbfb"
-BUTTON_COLOR: Final = "#e8e8e8"
-BUTTON_HOVER_COLOR: Final = "#dcdcdc"
-BUTTON_PRESSED_COLOR: Final = "#cfcfcf"
-OUTLINE_COLOR: Final = "#8c8c8c"
-HOVER_OUTLINE_COLOR: Final = "black"
-PROGRESS_COLOR: Final = "#a9cbf2"
-
 BORDER_RADIUS: Final = 4
 LAYOUT_GAP: Final = 4
 BUTTON_PADDING: Final = "4px 12px"
@@ -25,7 +17,6 @@ COLLECT_BUTTON_TEXT: Final = "Collect"
 CLEAR_BUTTON_TEXT: Final = "Clear"
 CARD_BORDER_WIDTH: Final = 2
 CARD_BORDER_RADIUS: Final = 8
-CARD_BORDER_COLOR: Final = "#d0d0d0"
 CARD_PADDING: Final = 8
 CARD_SPACING: Final = 12
 IDENTICON_OBJECT_NAME: Final = "identicon"
@@ -39,3 +30,4 @@ JSON_ICON_NAME: Final = "file-earmark-code"
 JSON_TOGGLE_SIZE: Final = 22
 SWITCH_ICON_SIZE: Final = 14
 NAME_COLOR_STYLE: Final = "color: {color};"
+RELAY_STRIP_ICON_SIZE: Final = 20
