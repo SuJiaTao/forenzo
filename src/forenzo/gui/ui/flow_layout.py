@@ -1,6 +1,6 @@
 from typing import override
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt
+from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtWidgets import QLayout, QLayoutItem, QWidget
 
 
@@ -27,7 +27,7 @@ class FlowLayout(QLayout):
 
     @override
     def expandingDirections(self) -> Qt.Orientation:
-        return Qt.Orientation(0)
+        return Qt.Orientation.Horizontal
 
     @override
     def hasHeightForWidth(self) -> bool:
@@ -56,14 +56,34 @@ class FlowLayout(QLayout):
         return QSize(width, height).grownBy(self.contentsMargins())
 
     def _arrange_flow_items(self, rect: QRect, *, apply: bool) -> int:
-        area = rect.marginsRemoved(self.contentsMargins())
-        x, y, row_height = area.x(), area.y(), 0
-        for item in self._items:
-            hint = item.sizeHint()
-            if x > area.x() and x + hint.width() > area.right() + 1:
-                x, y, row_height = area.x(), y + row_height + self.spacing(), 0
+        margins = self.contentsMargins()
+        area = rect.marginsRemoved(margins)
+        y = area.y()
+        for row in self._group_flow_rows(area.width()):
+            row_height = max(item.sizeHint().height() for item in row)
             if apply:
-                item.setGeometry(QRect(QPoint(x, y), hint))
-            x += hint.width() + self.spacing()
-            row_height = max(row_height, hint.height())
-        return y + row_height - rect.y() + self.contentsMargins().bottom()
+                self._place_flow_row(row, area, y, row_height)
+            y += row_height + self.spacing()
+        return max(y - self.spacing(), area.y()) - rect.y() + margins.bottom()
+
+    def _group_flow_rows(self, width: int) -> list[list[QLayoutItem]]:
+        rows: list[list[QLayoutItem]] = []
+        row_width = 0
+        for item in self._items:
+            item_width = item.sizeHint().width()
+            if rows and row_width + self.spacing() + item_width <= width:
+                rows[-1].append(item)
+                row_width += self.spacing() + item_width
+            else:
+                rows.append([item])
+                row_width = item_width
+        return rows
+
+    def _place_flow_row(self, row: list[QLayoutItem], area: QRect, y: int, height: int) -> None:
+        extra = area.width() - sum(item.sizeHint().width() for item in row) - self.spacing() * (len(row) - 1)
+        share, remainder = divmod(max(extra, 0), len(row))
+        x = area.x()
+        for index, item in enumerate(row):
+            width = item.sizeHint().width() + share + (1 if index < remainder else 0)
+            item.setGeometry(QRect(x, y, width, height))
+            x += width + self.spacing()

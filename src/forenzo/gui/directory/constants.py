@@ -18,7 +18,7 @@ SECONDS_PER_HOUR: Final = 3600
 SETTING_DECIMALS: Final = 1
 SETTING_FLOAT_STEP: Final = 0.5
 SETTINGS_DIALOG_ASPECT_RATIO: Final = 5 / 3
-SETTINGS_CARD_MIN_WIDTH: Final = 250
+SETTINGS_CARD_MIN_WIDTH: Final = 200
 MAIN_SETTING_FIELDS: Final = (
     SettingField("seed_sample_size", "Seed sample size", "", 1),
     SettingField("seed_new_relay_goal", "New-relay goal", "", 1),

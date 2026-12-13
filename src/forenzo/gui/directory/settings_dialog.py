@@ -1,7 +1,7 @@
 import math
 from dataclasses import replace
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -42,15 +42,20 @@ class RefreshSettingsDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        setting_cards = (
+            self._build_settings_card(MAIN_SETTINGS_TITLE, MAIN_SETTING_FIELDS),
+            self._build_settings_card(ADVANCED_SETTINGS_TITLE, ADVANCED_SETTING_FIELDS),
+        )
         cards = QWidget()
         flow = FlowLayout(cards)
         flow.setContentsMargins(0, 0, 0, 0)
         flow.setSpacing(CARD_SPACING)
-        flow.addWidget(self._build_settings_card(MAIN_SETTINGS_TITLE, MAIN_SETTING_FIELDS))
-        flow.addWidget(self._build_settings_card(ADVANCED_SETTINGS_TITLE, ADVANCED_SETTING_FIELDS))
+        for card in setting_cards:
+            flow.addWidget(card)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(cards)
         layout = QVBoxLayout(self)
         layout.setSpacing(LAYOUT_GAP)
@@ -59,6 +64,10 @@ class RefreshSettingsDialog(QDialog):
         input_width = max(spin_box.sizeHint().width() for spin_box, _ in self._spin_boxes.values())
         for spin_box, _ in self._spin_boxes.values():
             spin_box.setFixedWidth(input_width)
+        largest_card = QSize()
+        for card in setting_cards:
+            largest_card = largest_card.expandedTo(card.sizeHint())
+        scroll.setMinimumSize(largest_card.width() + scroll.verticalScrollBar().sizeHint().width(), largest_card.height())
         margins = layout.contentsMargins()
         content = cards.sizeHint()
         width = content.width() + margins.left() + margins.right()
