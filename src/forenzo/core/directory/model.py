@@ -58,6 +58,11 @@ class RelayTrait(Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class NodeStarted:
+    url: RelayUrl
+
+
+@dataclass(frozen=True, slots=True)
 class NodeDiscovered:
     url: RelayUrl
     depth: int
@@ -101,7 +106,7 @@ class CrawlFinished:
     stop_reason: StopReason
 
 
-type CrawlEvent = NodeDiscovered | NodeFetched | NodeInfoFetched | CrawlFinished
+type CrawlEvent = NodeStarted | NodeDiscovered | NodeFetched | NodeInfoFetched | CrawlFinished
 type CrawlStopPredicate = Callable[[CrawlEvent], bool]
 
 

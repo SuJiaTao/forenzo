@@ -33,6 +33,7 @@ from forenzo.core.directory.model import (
     NodeDiscovered,
     NodeFetched,
     NodeInfoFetched,
+    NodeStarted,
     RelayUrl,
     StopReason,
 )
@@ -170,6 +171,7 @@ class _CrawlRun:
         self._events.put_nowait(None)
 
     async def _process_relay(self, node: NodeDiscovered) -> None:
+        self._emit_crawl_event(NodeStarted(node.url))
         if self._scheduler.is_host_unreachable(node.url):
             info, fetch, auth_challenged = None, self._build_failed_list_fetch(0, 0, HOST_UNREACHABLE_REASON), False
         else:

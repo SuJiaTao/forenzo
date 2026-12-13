@@ -33,7 +33,7 @@ def render_outlined_identicon_image(
 
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)
 def render_glyph_identicon_image(
-    style: IdenticonStyle, seed: bytes, glyph: str | None, size: int, radius: float, pixel_ratio: float, outline: tuple[str, int] | None
+    style: IdenticonStyle, seed: bytes, glyph: str | None, size: int, radius: float, pixel_ratio: float, outline: tuple[str, int] | None = None
 ) -> QImage:
     if outline is None:
         base = render_identicon_image(style, seed, size, radius, pixel_ratio)
@@ -41,9 +41,26 @@ def render_glyph_identicon_image(
         base = render_outlined_identicon_image(style, seed, size, radius, pixel_ratio, outline)
     if glyph is None:
         return base
+    return _paint_glyph_on_image(base, glyph, style.derive_identicon_drawing(seed).base, size)
+
+
+@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
+def render_glyph_tile_image(
+    color: HsvColor, glyph: str | None, size: int, radius: float, pixel_ratio: float, square: tuple[tuple[float, float], ...]
+) -> QImage:
+    base = paint_identicon_drawing(IdenticonDrawing(color, (FilledPolygon(square, color),)), size, radius, pixel_ratio)
+    return base if glyph is None else _paint_glyph_on_image(base, glyph, color, size)
+
+
+def parse_hsv_color(text: str) -> HsvColor:
+    color = QColor(text)
+    return HsvColor(max(color.hsvHueF(), 0.0), color.hsvSaturationF(), color.valueF())
+
+
+def _paint_glyph_on_image(base: QImage, glyph: str, background: HsvColor, size: int) -> QImage:
     image = base.copy()
     theme = current_theme()
-    tone = pick_contrast_text_tone(style.derive_identicon_drawing(seed).base)
+    tone = pick_contrast_text_tone(background)
     font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
     font.setBold(True)
     font.setPixelSize(max(1, round(size * GLYPH_SIZE_FRACTION)))

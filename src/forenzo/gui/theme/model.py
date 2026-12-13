@@ -17,3 +17,7 @@ class Theme:
     text_light: str
     log_error: str
     log_warning: str
+    relay_pending: str
+    relay_processing: str
+    relay_sweep: str
+    relay_unusable: str

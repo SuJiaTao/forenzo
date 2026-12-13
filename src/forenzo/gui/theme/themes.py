@@ -17,4 +17,8 @@ LIGHT_THEME: Final = Theme(
     text_light="#ffffff",
     log_error="#c62828",
     log_warning="#b86e00",
+    relay_pending="#c8ccd0",
+    relay_processing="#a9d4f5",
+    relay_sweep="#b3ffffff",
+    relay_unusable="#8b2e24",
 )

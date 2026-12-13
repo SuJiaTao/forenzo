@@ -4,7 +4,7 @@ from concurrent.futures import Future
 from PySide6.QtCore import QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QListView, QMessageBox, QScrollArea, QSplitter, QVBoxLayout, QWidget
 
-from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
+from forenzo.core.directory.model import NodeFetched, NodeStarted, RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
 from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
 from forenzo.core.directory.relay_directory import RelayDirectory, clear_relay_directory
@@ -24,7 +24,7 @@ from forenzo.gui.directory.constants import (
     UPDATE_FLUSH_INTERVAL_MS,
 )
 from forenzo.gui.directory.relay_card import RelayCard
-from forenzo.gui.directory.relay_list.constants import RELAY_FILTER_ROLE, RELAY_ICON_SIZE, RELAY_ITEM_SPACING
+from forenzo.gui.directory.relay_list.constants import RELAY_FILTER_ROLE, RELAY_ICON_SIZE, RELAY_ITEM_SPACING, SWEEP_FRAME_MS
 from forenzo.gui.directory.relay_list.delegate import RelayItemDelegate
 from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
@@ -92,6 +92,9 @@ class DirectoryPanel(QWidget):
         view.setIconSize(QSize(RELAY_ICON_SIZE, RELAY_ICON_SIZE))
         view.setItemDelegate(RelayItemDelegate(view))
         view.setModel(self._proxy)
+        self._sweep_timer = QTimer(self)
+        self._sweep_timer.setInterval(SWEEP_FRAME_MS)
+        self._sweep_timer.timeout.connect(view.viewport().update)
         view.selectionModel().currentChanged.connect(self._select_relay_row)
         self._selected_url: RelayUrl | None = None
         self._detail = QScrollArea()
@@ -136,6 +139,8 @@ class DirectoryPanel(QWidget):
     def _finish_relay_directory_refresh(self, future: Future[None]) -> None:
         self._flush_timer.stop()
         self._flush_relay_records()
+        self._model.clear_relay_processing()
+        self._sweep_timer.stop()
         if (error := future.exception()) is not None:
             _log.error("refresh failed", exc_info=error)
         self._set_refresh_controls(running=False)
@@ -160,11 +165,20 @@ class DirectoryPanel(QWidget):
         self._stop_button.setText(STOP_BUTTON_TEXT)
 
     def _apply_refresh_update(self, update: RefreshUpdate) -> None:
-        if update.record is None:
-            return
-        self._pending_records[update.record.url] = update.record
-        if not self._flush_timer.isActive():
-            self._flush_timer.start()
+        if update.record is not None:
+            self._pending_records[update.record.url] = update.record
+            if not self._flush_timer.isActive():
+                self._flush_timer.start()
+        match update.event:
+            case NodeStarted():
+                self._model.mark_relay_processing(update.event.url)
+            case NodeFetched():
+                self._flush_relay_records()
+                self._model.unmark_relay_processing(update.event.url)
+            case _:
+                pass
+        if self._model.has_processing_relays != self._sweep_timer.isActive():
+            self._sweep_timer.start() if self._model.has_processing_relays else self._sweep_timer.stop()
 
     def _flush_relay_records(self) -> None:
         records, self._pending_records = self._pending_records, {}
@@ -193,6 +207,6 @@ class DirectoryPanel(QWidget):
         page = QWidget()
         page_layout = QVBoxLayout(page)
         page_layout.setContentsMargins(0, 0, 0, 0)
-        page_layout.addWidget(RelayCard(self._directory.select_relay_records_by_verdict(verdict)[url]))
+        page_layout.addWidget(RelayCard(self._directory.select_relay_records_by_verdict(verdict)[url], verdict))
         page_layout.addStretch(1)
         self._detail.setWidget(page)

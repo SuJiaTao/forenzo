@@ -1,10 +1,11 @@
+import time
 from typing import override
 
-from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
-from forenzo.gui.directory.relay_list.constants import RELAY_ICON_SIZE, RELAY_ITEM_PADDING
+from forenzo.gui.directory.relay_list.constants import RELAY_ICON_SIZE, RELAY_ITEM_PADDING, RELAY_PROCESSING_ROLE, SWEEP_BAND_FRACTION, SWEEP_PERIOD_S
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, LAYOUT_GAP
 from forenzo.gui.theme.current import current_theme
 
@@ -29,7 +30,10 @@ class RelayItemDelegate(QStyledItemDelegate):
         icon = index.data(Qt.ItemDataRole.DecorationRole)
         icon_top = rect.top() + (rect.height() - RELAY_ICON_SIZE) // 2
         if isinstance(icon, QImage):
-            painter.drawImage(QRect(rect.left() + _INSET, icon_top, RELAY_ICON_SIZE, RELAY_ICON_SIZE), icon)
+            icon_rect = QRect(rect.left() + _INSET, icon_top, RELAY_ICON_SIZE, RELAY_ICON_SIZE)
+            painter.drawImage(icon_rect, icon)
+            if index.data(RELAY_PROCESSING_ROLE):
+                _paint_relay_sweep(painter, icon_rect)
         text_left = rect.left() + _INSET + RELAY_ICON_SIZE + LAYOUT_GAP
         text_rect = QRect(text_left, rect.top(), rect.right() - _INSET - text_left, rect.height())
         text = option.fontMetrics.elidedText(str(index.data(Qt.ItemDataRole.DisplayRole)), Qt.TextElideMode.ElideRight, text_rect.width())
@@ -45,3 +49,19 @@ def _pick_outline_color(state: QStyle.StateFlag) -> str:
     if state & QStyle.StateFlag.State_MouseOver:
         return theme.outline
     return theme.card_border
+
+
+def _paint_relay_sweep(painter: QPainter, icon_rect: QRect) -> None:
+    band = icon_rect.width() * SWEEP_BAND_FRACTION
+    offset = (time.monotonic() % SWEEP_PERIOD_S) / SWEEP_PERIOD_S * (icon_rect.width() + band) - band
+    start = QPointF(icon_rect.left() + offset, icon_rect.top() + offset)
+    sweep = QColor(current_theme().relay_sweep)
+    clear = QColor(sweep)
+    clear.setAlpha(0)
+    gradient = QLinearGradient(start, start + QPointF(band, band))
+    gradient.setColorAt(0.0, clear)
+    gradient.setColorAt(0.5, sweep)
+    gradient.setColorAt(1.0, clear)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(icon_rect), CARD_BORDER_RADIUS, CARD_BORDER_RADIUS)
+    painter.fillPath(path, gradient)

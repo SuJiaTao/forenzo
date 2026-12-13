@@ -6,13 +6,16 @@ from forenzo.core.directory.glyph import pick_relay_glyph
 from forenzo.core.directory.model import RelayUrl, RelayVerdict
 from forenzo.core.directory.relay_directory import RelayDirectory
 from forenzo.core.directory.summary import read_relay_name
-from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
 from forenzo.gui.directory.constants import OLDEST_FIRST_VERDICTS
-from forenzo.gui.directory.relay_list.constants import FILTER_TEXT_SEPARATOR, RELAY_FILTER_ROLE, RELAY_ICON_SIZE
+from forenzo.gui.directory.relay_icon import render_relay_icon_image
+from forenzo.gui.directory.relay_list.constants import (
+    FILTER_TEXT_SEPARATOR,
+    RELAY_FILTER_ROLE,
+    RELAY_ICON_SIZE,
+    RELAY_PROCESSING_ROLE,
+)
 from forenzo.gui.directory.relay_list.format import format_relay_label
-from forenzo.gui.identicon.paint import render_glyph_identicon_image
-from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH
-from forenzo.gui.theme.current import current_theme
+from forenzo.gui.theme.constants import CARD_BORDER_RADIUS
 
 _ROOT_INDEX: Final = QModelIndex()
 
@@ -23,6 +26,11 @@ class RelayListModel(QAbstractListModel):
         self._directory = directory
         self._pixel_ratio = pixel_ratio
         self._urls = self._order_relay_urls()
+        self._processing: set[RelayUrl] = set()
+
+    @property
+    def has_processing_relays(self) -> bool:
+        return bool(self._processing)
 
     @override
     def rowCount(self, parent: QModelIndex | QPersistentModelIndex = _ROOT_INDEX) -> int:
@@ -38,21 +46,31 @@ class RelayListModel(QAbstractListModel):
             return None
         if role == RELAY_FILTER_ROLE:
             return FILTER_TEXT_SEPARATOR.join(filter(None, (read_relay_name(record), format_relay_label(record.url))))
+        if role == RELAY_PROCESSING_ROLE:
+            return url in self._processing
         match role:
             case Qt.ItemDataRole.DisplayRole:
                 return read_relay_name(record) or format_relay_label(record.url)
             case Qt.ItemDataRole.DecorationRole:
-                return render_glyph_identicon_image(
-                    LATTICE_IDENTICON_STYLE,
-                    url.encode(),
-                    pick_relay_glyph(read_relay_name(record), url),
-                    RELAY_ICON_SIZE,
-                    CARD_BORDER_RADIUS,
-                    self._pixel_ratio,
-                    (current_theme().card_border, CARD_BORDER_WIDTH),
+                glyph = pick_relay_glyph(read_relay_name(record), url)
+                return render_relay_icon_image(
+                    verdict, url, glyph, RELAY_ICON_SIZE, CARD_BORDER_RADIUS, self._pixel_ratio, processing=url in self._processing
                 )
             case _:
                 return None
+
+    def mark_relay_processing(self, url: RelayUrl) -> None:
+        self._processing.add(url)
+        self._refresh_relay_row(url)
+
+    def unmark_relay_processing(self, url: RelayUrl) -> None:
+        self._processing.discard(url)
+        self._refresh_relay_row(url)
+
+    def clear_relay_processing(self) -> None:
+        urls, self._processing = self._processing, set()
+        for url in urls:
+            self._refresh_relay_row(url)
 
     def count_relay_urls(self, verdict: RelayVerdict) -> int:
         return len(self._urls[verdict])
@@ -74,6 +92,12 @@ class RelayListModel(QAbstractListModel):
     def refresh_relay_url(self, verdict: RelayVerdict, url: RelayUrl) -> None:
         index = self.index(self._find_verdict_offset(verdict) + self._urls[verdict].index(url))
         self.dataChanged.emit(index, index)
+
+    def _refresh_relay_row(self, url: RelayUrl) -> None:
+        for verdict, urls in self._urls.items():
+            if url in urls:
+                self.refresh_relay_url(verdict, url)
+                return
 
     def reload_relay_urls(self) -> None:
         self.beginResetModel()
