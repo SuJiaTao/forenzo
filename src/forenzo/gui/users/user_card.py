@@ -10,12 +10,14 @@ from forenzo.core.content.format import format_event_age, format_event_json, for
 from forenzo.core.content.parse import parse_event_view
 from forenzo.core.identicon.contrast import pick_contrast_text_color
 from forenzo.core.identicon.derive import derive_identicon_spec
+from forenzo.core.identicon.model import HsvColor
+from forenzo.core.media.palette import pick_dominant_color
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.profile import format_profile_summary, is_bridged_profile, read_display_name, read_profile_media_urls
 from forenzo.gui.identicon.label import build_identicon_label, show_avatar_image
 from forenzo.gui.media.fetch_button import MediaFetchButton
 from forenzo.gui.media.fetcher import MediaFetcher, MediaImageResults
-from forenzo.gui.media.image import pick_worst_media_result
+from forenzo.gui.media.image import pick_worst_media_result, read_image_pixels
 from forenzo.gui.shared.constants import (
     CONTENT_ICON_NAME,
     JSON_ICON_NAME,
@@ -27,7 +29,7 @@ from forenzo.gui.shared.constants import (
 from forenzo.gui.shared.icon_switch import IconSwitch
 from forenzo.gui.shared.wrapping_text_view import WrappingTextView
 from forenzo.gui.users.banner_frame import BannerFrame
-from forenzo.gui.users.constants import BRIDGED_LABEL, NAME_COLOR_STYLE
+from forenzo.gui.users.constants import BRIDGED_LABEL, NAME_COLOR_STYLE, USER_AVATAR_SIZE
 
 
 class UserCard(QWidget):
@@ -37,7 +39,7 @@ class UserCard(QWidget):
         base = derive_identicon_spec(pubkey).base
         self._pubkey = record.pubkey
         self._fetcher = fetcher
-        self._avatar = build_identicon_label(pubkey)
+        self._avatar = build_identicon_label(pubkey, USER_AVATAR_SIZE)
         self._media_button = MediaFetchButton()
         self._media_button.clicked.connect(self._request_media_images)
         self._name_label = QLabel()
@@ -45,14 +47,13 @@ class UserCard(QWidget):
         title = QWidget()
         title.setToolTip(format_npub(pubkey))
         title_layout = QVBoxLayout(title)
-        title_layout.setContentsMargins(0, 0, 0, 0)
+        title_layout.setContentsMargins(0, 0, 0, LAYOUT_GAP)
         title_layout.setSpacing(0)
         title_layout.addStretch(1)
         for label in (self._name_label, self._meta_label):
             label.setTextFormat(Qt.TextFormat.PlainText)
-            label.setStyleSheet(NAME_COLOR_STYLE.format(color=pick_contrast_text_color(base)))
             title_layout.addWidget(label)
-        title_layout.addStretch(1)
+        self._show_title_color(base)
         self._profile_json = record.profile_json
         self._json_toggle = IconSwitch(load_bootstrap_icon(CONTENT_ICON_NAME), load_bootstrap_icon(JSON_ICON_NAME), JSON_TOGGLE_SIZE)
         self._json_toggle.toggled.connect(self._swap_profile_text)
@@ -105,5 +106,13 @@ class UserCard(QWidget):
             show_avatar_image(self._avatar, picture.image)
         if banner is not None and banner.image is not None:
             self._banner.show_banner_image(banner.image)
+        elif picture is not None and picture.image is not None and (dominant := pick_dominant_color(read_image_pixels(picture.image))) is not None:
+            self._banner.show_banner_color(QColor.fromHsvF(dominant.hue, dominant.saturation, dominant.value))
+            self._show_title_color(dominant)
         worst = pick_worst_media_result([result for result in (picture, banner) if result is not None])
         self._media_button.show_media_fetch_status(worst.status, worst.detail)
+
+    def _show_title_color(self, color: HsvColor) -> None:
+        style = NAME_COLOR_STYLE.format(color=pick_contrast_text_color(color))
+        for label in (self._name_label, self._meta_label):
+            label.setStyleSheet(style)

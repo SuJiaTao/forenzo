@@ -30,6 +30,10 @@ class BannerFrame(QWidget):
         self._banner_image = image
         self.update()
 
+    def show_banner_color(self, color: QColor) -> None:
+        self._banner_color = color
+        self.update()
+
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)

@@ -6,11 +6,14 @@ from PySide6.QtGui import QImage, QImageReader, QPainter, QPainterPath
 
 from forenzo.core.media.fetch import fetch_media_bytes
 from forenzo.core.media.model import MediaFetchStatus
+from forenzo.core.media.palette import RgbPixel
 from forenzo.gui.media.constants import (
+    DOMINANT_SAMPLE_SIZE,
     IMAGE_ALLOCATION_LIMIT_MB,
     MAX_IMAGE_DIMENSION,
     MAX_SCALED_IMAGE_DIMENSION,
     MEDIA_STATUS_SEVERITY,
+    MIN_PIXEL_ALPHA,
     SCALABLE_IMAGE_FORMATS,
     SCALED_IMAGE_DIMENSION,
 )
@@ -50,6 +53,14 @@ def fetch_media_image(url: str) -> MediaImageResult:
 
 def pick_worst_media_result(results: list[MediaImageResult]) -> MediaImageResult:
     return max(results, key=lambda result: MEDIA_STATUS_SEVERITY.index(result.status))
+
+
+def read_image_pixels(image: QImage) -> list[RgbPixel]:
+    sample = image.scaled(
+        DOMINANT_SAMPLE_SIZE, DOMINANT_SAMPLE_SIZE, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
+    ).convertToFormat(QImage.Format.Format_ARGB32)
+    colors = (sample.pixelColor(x, y) for y in range(sample.height()) for x in range(sample.width()))
+    return [(color.redF(), color.greenF(), color.blueF()) for color in colors if color.alphaF() >= MIN_PIXEL_ALPHA]
 
 
 def find_cover_source_rect(image_size: QSizeF, target_size: QSizeF) -> QRectF:

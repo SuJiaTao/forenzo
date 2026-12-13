@@ -14,6 +14,7 @@ from forenzo.gui.events.card_frame import CardFrame
 from forenzo.gui.identicon.label import build_identicon_label
 from forenzo.gui.shared.constants import (
     CONTENT_ICON_NAME,
+    IDENTICON_SIZE,
     JSON_ICON_NAME,
     JSON_TOGGLE_SIZE,
     LAYOUT_GAP,
@@ -67,6 +68,6 @@ def _build_card_header(view: EventView, now: int) -> QWidget:
     layout = QHBoxLayout(header)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(LAYOUT_GAP)
-    layout.addWidget(build_identicon_label(view.author))
+    layout.addWidget(build_identicon_label(view.author, IDENTICON_SIZE))
     layout.addWidget(title)
     return header
