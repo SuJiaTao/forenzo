@@ -40,6 +40,7 @@ from forenzo.core.directory.model import (
 from forenzo.core.network.constants import TIMEOUT_REASON
 from forenzo.core.network.relay_reader import RelayReader, open_relay_reader
 from forenzo.core.shared.cancellation import CancelToken
+from forenzo.core.shared.workers import drain_work_queue
 
 _log = logging.getLogger(__name__)
 
@@ -77,22 +78,18 @@ async def crawl_relays(
     run = _CrawlRun(config, max_depth, should_stop, token or CancelToken())
     for seed in seeds:
         run.discover_relay(seed, 0, None, None)
-    workers = [asyncio.create_task(run.process_pending_relays()) for _ in range(config.workers)]
-    finisher = asyncio.create_task(run.signal_finish_when_drained(workers))
+    processor = asyncio.create_task(run.process_pending_relays())
     try:
         while (event := await run.next_crawl_event()) is not None:
             yield event
-        for worker in workers:
-            if worker.done() and (error := worker.exception()) is not None:
-                raise error
+        await processor
         _log.info(
             "crawl finished (%s): %d nodes, %d dropped by cap, %d aborted", run.stop_reason.name, run.node_count, run.dropped_count, run.aborted_count
         )
         yield CrawlFinished(run.node_count, run.dropped_count, run.aborted_count, run.stop_reason)
     finally:
-        for task in (*workers, finisher):
-            task.cancel()
-        await asyncio.gather(*workers, finisher, return_exceptions=True)
+        processor.cancel()
+        await asyncio.gather(processor, return_exceptions=True)
 
 
 class _CrawlRun:
@@ -154,21 +151,16 @@ class _CrawlRun:
         return True
 
     async def process_pending_relays(self) -> None:
-        while True:
-            node = await self._pending.get()
-            try:
-                if self.is_stopping:
-                    self._aborted += 1
-                else:
-                    await self._process_relay(node)
-            finally:
-                self._pending.task_done()
+        try:
+            await drain_work_queue(self._pending, self._process_pending_relay, self._config.workers)
+        finally:
+            self._events.put_nowait(None)
 
-    async def signal_finish_when_drained(self, workers: list[asyncio.Task[None]]) -> None:
-        joined = asyncio.create_task(self._pending.join())
-        await asyncio.wait([joined, *workers], return_when=asyncio.FIRST_COMPLETED)
-        joined.cancel()
-        self._events.put_nowait(None)
+    async def _process_pending_relay(self, node: NodeDiscovered) -> None:
+        if self.is_stopping:
+            self._aborted += 1
+        else:
+            await self._process_relay(node)
 
     async def _process_relay(self, node: NodeDiscovered) -> None:
         self._emit_crawl_event(NodeStarted(node.url))

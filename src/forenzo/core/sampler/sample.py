@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from concurrent.futures import Future
 from functools import partial
 
@@ -17,6 +17,7 @@ from forenzo.core.network.relay_reader import open_relay_reader
 from forenzo.core.sampler.constants import MAX_SAMPLED_RELAYS, SAMPLE_TARGET, SAMPLE_WORKERS
 from forenzo.core.sampler.model import SampleFetcher, SamplerConfig, SampleStrategy, Sighting, SightingCallback
 from forenzo.core.shared.cancellation import CancelToken
+from forenzo.core.shared.workers import drain_work_queue
 
 _log = logging.getLogger(__name__)
 
@@ -50,8 +51,10 @@ async def sample_relays(
     token: CancelToken,
 ) -> None:
     run = _SampleRun(config, strategy, known_keys, on_sighting, token)
-    pending = iter(urls[: config.max_relays])
-    await asyncio.gather(*(run.sample_pending_relays(pending) for _ in range(config.workers)))
+    pending: asyncio.Queue[RelayUrl] = asyncio.Queue()
+    for url in urls[: config.max_relays]:
+        pending.put_nowait(url)
+    await drain_work_queue(pending, run.sample_pending_relay, config.workers)
     if not run.is_stopping:
         await run.sample_followup_relays()
     _log.info("sampling finished: %d unique samples, %d new, %d forged", run.unique_count, run.new_count, run.forged_count)
@@ -90,8 +93,8 @@ class _SampleRun:
     def is_stopping(self) -> bool:
         return self._stopping.is_set() or self._token.is_soft_cancel_requested
 
-    async def sample_pending_relays(self, pending: Iterator[RelayUrl]) -> None:
-        while not self.is_stopping and (url := next(pending, None)) is not None:
+    async def sample_pending_relay(self, url: RelayUrl) -> None:
+        if not self.is_stopping:
             await self._sample_relay(url, self._strategy.fetch_relay_samples)
 
     async def sample_followup_relays(self) -> None:
