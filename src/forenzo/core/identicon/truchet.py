@@ -11,17 +11,18 @@ class TruchetIdenticonStyle(IdenticonStyle):
     def derive_identicon_drawing(self, seed: bytes) -> IdenticonDrawing:
         spec = derive_identicon_spec(seed)
         tile_size = 1 / GRID_SIZE
-        shapes: list[IdenticonShape] = []
+        bands: list[IdenticonShape] = []
+        discs: list[IdenticonShape] = []
         for index, tile in enumerate(spec.tiles):
             row, column = divmod(index, GRID_SIZE)
             left, top = column * tile_size, row * tile_size
             right, bottom = left + tile_size, top + tile_size
-            shapes.append(FilledPolygon(((left, top), (right, top), (right, bottom), (left, bottom)), tile.band))
+            bands.append(FilledPolygon(((left, top), (right, top), (right, bottom), (left, bottom)), tile.band))
             for corner, color in zip(get_wrapped_corners(flipped=tile.flipped), tile.discs, strict=True):
                 offset_x, offset_y = CORNER_OFFSETS[corner]
                 center = (left + offset_x * tile_size, top + offset_y * tile_size)
-                shapes.append(FilledPie(center, tile_size / 2, CORNER_START_DEGREES[corner], QUARTER_DEGREES, color))
-        return IdenticonDrawing(spec.base, tuple(shapes))
+                discs.append(FilledPie(center, tile_size / 2, CORNER_START_DEGREES[corner], QUARTER_DEGREES, color))
+        return IdenticonDrawing(spec.base, (*bands, *discs))
 
 
 TRUCHET_IDENTICON_STYLE: Final = TruchetIdenticonStyle()
