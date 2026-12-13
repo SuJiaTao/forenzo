@@ -9,6 +9,8 @@ from typing import Final
 _PROJECT_ROOT: Final = Path(__file__).resolve().parent.parent
 _LINUX_VENV: Final = "$HOME/.venvs/forenzo"
 _QT_PACKAGES: Final = (
+    "fonts-noto-cjk",
+    "fonts-noto-color-emoji",
     "libdbus-1-3",
     "libegl1",
     "libfontconfig1",
