@@ -1,6 +1,6 @@
 import logging
 import time
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
 from contextlib import aclosing
 from dataclasses import replace
 from functools import partial
@@ -23,7 +23,8 @@ from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.directory.store.relay_store import open_relay_store
 from forenzo.core.directory.store.writer import open_relay_record_writer
 from forenzo.core.directory.usability import build_default_usability_rules
-from forenzo.core.shared.cancellation import CancelToken, run_until_cancelled
+from forenzo.core.network.host import submit_network_work
+from forenzo.core.shared.cancellation import CancelToken
 
 _log = logging.getLogger(__name__)
 
@@ -69,10 +70,7 @@ def _build_refresh_config(plan: RefreshPlan, crawl: CrawlConfig, new_relay_goal:
 
 
 def start_relay_directory_refresh(config: RefreshConfig, on_refresh_update: RefreshUpdateCallback, token: CancelToken) -> Future[None]:
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relay-refresh")
-    future = executor.submit(run_until_cancelled, partial(refresh_relay_directory, config, on_refresh_update, token), token)
-    executor.shutdown(wait=False)
-    return future
+    return submit_network_work(partial(refresh_relay_directory, config, on_refresh_update, token), token)
 
 
 async def refresh_relay_directory(config: RefreshConfig, on_refresh_update: RefreshUpdateCallback, token: CancelToken) -> None:

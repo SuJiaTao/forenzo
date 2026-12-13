@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
@@ -42,6 +42,11 @@ class RelayDirectory:
         for bucket in self._index.values():
             bucket.clear()
 
+    def remove_relay_records(self, urls: Iterable[RelayUrl]) -> None:
+        for url in urls:
+            if (verdict := self._find_relay_verdict(url)) is not None:
+                del self._index[verdict][url]
+
     def _find_relay_verdict(self, url: RelayUrl) -> RelayVerdict | None:
         return next((verdict for verdict, bucket in self._index.items() if url in bucket), None)
 
@@ -64,3 +69,11 @@ def clear_relay_directory(path: Path, directory: RelayDirectory) -> None:
     with acquire_relay_store_write_lease(path), open_relay_store(path) as store:
         store.delete_relay_records()
     directory.clear_relay_records()
+
+
+def clear_pending_relay_directory(path: Path, directory: RelayDirectory) -> None:
+    urls = list(directory.select_relay_records_by_verdict(RelayVerdict.PENDING))
+    with acquire_relay_store_write_lease(path), open_relay_store(path) as store:
+        store.delete_relay_urls(urls)
+    directory.remove_relay_records(urls)
+    _log.info("cleared %d pending relays", len(urls))

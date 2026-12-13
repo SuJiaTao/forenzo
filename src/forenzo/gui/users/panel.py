@@ -83,7 +83,6 @@ class UserPanel(QWidget):
 
     def shutdown_user_panel(self) -> None:
         self._token.request_hard_cancel()
-        self._media_fetcher.shutdown_media_fetcher()
 
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:

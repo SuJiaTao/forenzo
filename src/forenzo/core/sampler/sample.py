@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Iterator, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
 from functools import partial
 
 import nostr_sdk as ns
@@ -12,10 +12,11 @@ from forenzo.core.directory.crawler.fetch import is_transient_error
 from forenzo.core.directory.crawler.scheduler import HostScheduler
 from forenzo.core.directory.model import RelayUrl
 from forenzo.core.network.constants import TIMEOUT_REASON
+from forenzo.core.network.host import submit_network_work
 from forenzo.core.network.relay_reader import open_relay_reader
 from forenzo.core.sampler.constants import MAX_SAMPLED_RELAYS, SAMPLE_TARGET, SAMPLE_WORKERS
 from forenzo.core.sampler.model import SampleFetcher, SamplerConfig, SampleStrategy, Sighting, SightingCallback
-from forenzo.core.shared.cancellation import CancelToken, run_until_cancelled
+from forenzo.core.shared.cancellation import CancelToken
 
 _log = logging.getLogger(__name__)
 
@@ -37,10 +38,7 @@ def start_relay_sampling(
     on_sighting: SightingCallback,
     token: CancelToken,
 ) -> Future[None]:
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relay-sampler")
-    future = executor.submit(run_until_cancelled, partial(sample_relays, urls, config, strategy, known_keys, on_sighting, token), token)
-    executor.shutdown(wait=False)
-    return future
+    return submit_network_work(partial(sample_relays, urls, config, strategy, known_keys, on_sighting, token), token)
 
 
 async def sample_relays(

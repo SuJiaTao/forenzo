@@ -3,13 +3,29 @@ import logging
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import cast
+from typing import cast, override
 
 import nostr_sdk as ns
 
-from forenzo.core.network.constants import FILTER_LOG_MAX_CHARS, RELAY_RECONNECT, TIMEOUT_REASON
+from forenzo.core.network.constants import FILTER_LOG_MAX_CHARS, RELAY_RECONNECT, TIMEOUT_REASON, UNEXPECTED_RELAY_REASON
 
 _log = logging.getLogger(__name__)
+
+
+class _SingleRelayAdmitPolicy(ns.AdmitPolicy):
+    def __init__(self, url: ns.RelayUrl) -> None:
+        self._url = url
+
+    @override
+    async def admit_connection(self, relay_url: ns.RelayUrl) -> ns.AdmitStatus | None:
+        if relay_url == self._url:
+            return ns.AdmitStatus.success()
+        _log.warning("rejected connection to %s: %s", relay_url, UNEXPECTED_RELAY_REASON)
+        return ns.AdmitStatus.rejected(UNEXPECTED_RELAY_REASON)
+
+    @override
+    async def admit_event(self, relay_url: ns.RelayUrl, subscription_id: str, event: ns.Event) -> ns.AdmitStatus | None:
+        return ns.AdmitStatus.success()
 
 
 class RelayReader:
@@ -76,7 +92,12 @@ class RelayReader:
 @asynccontextmanager
 async def open_relay_reader(url: str) -> AsyncGenerator[RelayReader]:
     relay_url = ns.RelayUrl.parse(url)
-    client = ns.ClientBuilder().sleep_when_idle(cast("ns.SleepWhenIdle", ns.SleepWhenIdle.DISABLED())).build()
+    client = (
+        ns.ClientBuilder()
+        .admit_policy(_SingleRelayAdmitPolicy(relay_url))
+        .sleep_when_idle(cast("ns.SleepWhenIdle", ns.SleepWhenIdle.DISABLED()))
+        .build()
+    )
     reader = RelayReader(client, relay_url)
     watcher = asyncio.create_task(reader.watch_for_auth_challenge(client.notifications()))
     try:

@@ -1,7 +1,7 @@
 import asyncio
 import contextlib
 import threading
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 
 
 class CancelToken:
@@ -50,14 +50,3 @@ class CancelToken:
             self._task = task
             if self._hard_requested:
                 task.cancel()
-
-
-def run_until_cancelled[T](make_coroutine: Callable[[], Awaitable[T]], token: CancelToken) -> T | None:
-    async def run_attached() -> T:
-        token.attach_to_current_task()
-        return await make_coroutine()
-
-    try:
-        return asyncio.run(run_attached())
-    except asyncio.CancelledError:
-        return None

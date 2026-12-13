@@ -1,9 +1,12 @@
+import asyncio
 import logging
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
+from functools import partial
 
 from PySide6.QtCore import QObject, Signal
 
-from forenzo.gui.media.constants import MEDIA_FETCH_WORKERS, MEDIA_THREAD_PREFIX
+from forenzo.core.network.host import run_blocking_network_call, submit_network_work
+from forenzo.gui.media.constants import MEDIA_FETCH_LIMIT
 from forenzo.gui.media.image import MediaImageResult, fetch_media_image
 
 _log = logging.getLogger(__name__)
@@ -16,20 +19,17 @@ class MediaFetcher(QObject):
 
     def __init__(self, parent: QObject) -> None:
         super().__init__(parent)
-        self._executor = ThreadPoolExecutor(MEDIA_FETCH_WORKERS, thread_name_prefix=MEDIA_THREAD_PREFIX)
+        self._gate = asyncio.Semaphore(MEDIA_FETCH_LIMIT)
 
     def request_media_images(self, key: str, urls: tuple[str | None, ...]) -> None:
-        future = self._executor.submit(_fetch_media_images, urls)
+        future = submit_network_work(partial(run_blocking_network_call, partial(_fetch_media_images, urls), self._gate))
         future.add_done_callback(lambda done: self._emit_media_images(key, done))
 
-    def shutdown_media_fetcher(self) -> None:
-        self._executor.shutdown(wait=False, cancel_futures=True)
-
-    def _emit_media_images(self, key: str, future: Future[MediaImageResults]) -> None:
-        if future.cancelled():
+    def _emit_media_images(self, key: str, future: Future[MediaImageResults | None]) -> None:
+        if future.cancelled() or (results := future.result()) is None:
             return
         try:
-            self.fetched.emit(key, future.result())
+            self.fetched.emit(key, results)
         except RuntimeError:
             _log.debug("media fetch for %s finished after shutdown", key)
 

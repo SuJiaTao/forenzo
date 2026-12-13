@@ -1,5 +1,5 @@
-import asyncio
 import http.client
+from functools import partial
 
 import nostr_sdk as ns
 
@@ -7,6 +7,7 @@ from forenzo.core.directory.crawler.constants import LIST_TAG_NAMES, NIP11_HEADE
 from forenzo.core.directory.crawler.url import normalize_relay_url
 from forenzo.core.directory.model import ListKind, ListPage, RejectReason, RelayInfo, RelayList, RelayUrl
 from forenzo.core.directory.rejection import classify_relay_rejection
+from forenzo.core.network.host import run_blocking_network_call
 from forenzo.core.network.http import RefusedFetchError, fetch_http_body, is_fetchable_http_url
 from forenzo.core.network.model import HttpFetchLimits
 from forenzo.core.network.relay_reader import RelayReader
@@ -21,7 +22,7 @@ async def fetch_relay_list_page(reader: RelayReader, until: int | None, limit: i
 
 
 async def fetch_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:
-    return await asyncio.to_thread(_request_relay_info, url, timeout_s)
+    return await run_blocking_network_call(partial(_request_relay_info, url, timeout_s))
 
 
 def is_transient_error(error: str) -> bool:
