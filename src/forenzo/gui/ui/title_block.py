@@ -23,3 +23,6 @@ class TitleBlock(QWidget):
     def show_title_text(self, name: str, meta: str) -> None:
         self._name_label.setText(name)
         self._meta_label.setText(meta)
+
+    def measure_title_height(self) -> int:
+        return self._name_label.fontMetrics().height() + self._meta_label.fontMetrics().height() + LAYOUT_GAP

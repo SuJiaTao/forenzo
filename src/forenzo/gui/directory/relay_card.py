@@ -1,6 +1,9 @@
+from functools import partial
+
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from forenzo.core.content.format import format_event_json
+from forenzo.core.directory.glyph import pick_relay_glyph
 from forenzo.core.directory.model import RelayRecord
 from forenzo.core.directory.summary import read_relay_summary
 from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
@@ -8,7 +11,6 @@ from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.identicon.label import build_identicon_label
 from forenzo.gui.theme.constants import LAYOUT_GAP
 from forenzo.gui.ui.card import Card
-from forenzo.gui.ui.constants import CARD_ICON_SIZE
 from forenzo.gui.ui.field_table import FieldTable
 from forenzo.gui.ui.json_switch_view import JsonSwitchView
 from forenzo.gui.ui.title_block import TitleBlock
@@ -29,5 +31,5 @@ class RelayCard(Card):
             table.show_field_rows(rows)
         body = JsonSwitchView(fields)
         body.show_json_text(format_event_json(record.info.raw_json) if record.info is not None else "")
-        icon = build_identicon_label(LATTICE_IDENTICON_STYLE, record.url.encode(), CARD_ICON_SIZE)
-        super().__init__(icon, title, body.json_toggle, body)
+        build_icon = partial(build_identicon_label, LATTICE_IDENTICON_STYLE, record.url.encode(), glyph=pick_relay_glyph(summary.name, record.url))
+        super().__init__(build_icon, title, body.json_toggle, body)

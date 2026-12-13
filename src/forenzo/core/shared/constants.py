@@ -4,3 +4,5 @@ CONTROL_CATEGORY: Final = "Cc"
 INLINE_STRIPPED_CATEGORIES: Final = frozenset({"Cc", "Cf"})
 KEPT_CONTROLS: Final = frozenset("\n\t")
 BIDI_CONTROLS: Final = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+LUMINANCE_WEIGHTS: Final = (0.2126, 0.7152, 0.0722)
+CONTRAST_LUMINANCE_THRESHOLD: Final = 0.179

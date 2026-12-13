@@ -13,4 +13,6 @@ LIGHT_THEME: Final = Theme(
     card_border="#d0d0d0",
     identicon_background="#f0f0f0",
     media_disc="#ffffff",
+    text_dark="#000000",
+    text_light="#ffffff",
 )

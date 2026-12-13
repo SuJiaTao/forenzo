@@ -2,6 +2,7 @@ from typing import Final, override
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, QPersistentModelIndex, Qt
 
+from forenzo.core.directory.glyph import pick_relay_glyph
 from forenzo.core.directory.model import RelayUrl, RelayVerdict
 from forenzo.core.directory.relay_directory import RelayDirectory
 from forenzo.core.directory.summary import read_relay_name
@@ -9,7 +10,7 @@ from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
 from forenzo.gui.directory.constants import OLDEST_FIRST_VERDICTS
 from forenzo.gui.directory.relay_list.constants import FILTER_TEXT_SEPARATOR, RELAY_FILTER_ROLE, RELAY_ICON_SIZE
 from forenzo.gui.directory.relay_list.format import format_relay_label
-from forenzo.gui.identicon.paint import render_outlined_identicon_image
+from forenzo.gui.identicon.paint import render_glyph_identicon_image
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH
 from forenzo.gui.theme.current import current_theme
 
@@ -41,9 +42,10 @@ class RelayListModel(QAbstractListModel):
             case Qt.ItemDataRole.DisplayRole:
                 return read_relay_name(record) or format_relay_label(record.url)
             case Qt.ItemDataRole.DecorationRole:
-                return render_outlined_identicon_image(
+                return render_glyph_identicon_image(
                     LATTICE_IDENTICON_STYLE,
                     url.encode(),
+                    pick_relay_glyph(read_relay_name(record), url),
                     RELAY_ICON_SIZE,
                     CARD_BORDER_RADIUS,
                     self._pixel_ratio,

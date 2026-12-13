@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
+from forenzo.core.directory.glyph import pick_relay_glyph
 from forenzo.core.directory.model import RelayTrait, RelayUrl, RelayVerdict
 from forenzo.core.directory.relay_directory import RelayDirectory
 from forenzo.core.directory.summary import read_relay_name
@@ -23,6 +24,7 @@ from forenzo.gui.media.fetcher import MediaFetcher
 from forenzo.gui.theme.constants import CARD_SPACING, LAYOUT_GAP
 from forenzo.gui.ui.constants import CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
 from forenzo.gui.ui.header_button import HeaderButton
+from forenzo.gui.ui.relay_strip import RelayLabel
 from forenzo.gui.users.constants import LAYOUT_DELAY_MS, USER_CARD_MIN_WIDTH
 from forenzo.gui.users.user_card import UserCard
 
@@ -119,11 +121,11 @@ class UserPanel(QWidget):
             self._cards[record.pubkey] = UserCard(record, self._media_fetcher, self._describe_relay)
         self._layout_timer.start()
 
-    def _describe_relay(self, url: RelayUrl) -> str:
+    def _describe_relay(self, url: RelayUrl) -> RelayLabel:
         record = self._directory.find_relay_record(url)
         name = read_relay_name(record) if record is not None else None
         label = format_relay_label(url)
-        return f"{name}\n{label}" if name else label
+        return RelayLabel(f"{name}\n{label}" if name else label, pick_relay_glyph(name, url))
 
     def _lay_out_user_cards(self) -> None:
         columns = max(1, (self._scroll.viewport().width() + CARD_SPACING) // (USER_CARD_MIN_WIDTH + CARD_SPACING))

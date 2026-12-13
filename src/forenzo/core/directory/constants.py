@@ -21,3 +21,6 @@ RELAY_NAME_MAX_LENGTH: Final = 64
 SUMMARY_TIME_FORMAT: Final = "%Y-%m-%d %H:%M"
 SUMMARY_LIST_SEPARATOR: Final = ", "
 SEED_ORIGIN_TEXT: Final = "seed"
+GLYPH_SKIPPED_LABELS: Final = frozenset({"relay", "nostr", "nos", "wss"})
+GLYPH_CATEGORY_PREFIXES: Final = ("L", "N")
+COMBINING_CATEGORY_PREFIX: Final = "M"

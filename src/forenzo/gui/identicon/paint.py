@@ -1,11 +1,13 @@
 from functools import lru_cache
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter, QPainterPath, QPen, QPolygonF
 
 from forenzo.core.identicon.model import FilledPolygon, HsvColor, IdenticonDrawing
 from forenzo.core.identicon.style import IdenticonStyle
-from forenzo.gui.identicon.constants import IDENTICON_CACHE_SIZE, PIE_ANGLE_SCALE, SUPERSAMPLE_FACTOR
+from forenzo.core.shared.contrast import pick_contrast_text_tone
+from forenzo.core.shared.model import TextTone
+from forenzo.gui.identicon.constants import GLYPH_SIZE_FRACTION, IDENTICON_CACHE_SIZE, PIE_ANGLE_SCALE, SUPERSAMPLE_FACTOR
 from forenzo.gui.theme.current import current_theme
 
 
@@ -25,6 +27,31 @@ def render_outlined_identicon_image(
     painter.setPen(QPen(QColor(color), width))
     inset = width / 2
     painter.drawRoundedRect(QRectF(inset, inset, size - width, size - width), radius - inset, radius - inset)
+    painter.end()
+    return image
+
+
+@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
+def render_glyph_identicon_image(
+    style: IdenticonStyle, seed: bytes, glyph: str | None, size: int, radius: float, pixel_ratio: float, outline: tuple[str, int] | None
+) -> QImage:
+    if outline is None:
+        base = render_identicon_image(style, seed, size, radius, pixel_ratio)
+    else:
+        base = render_outlined_identicon_image(style, seed, size, radius, pixel_ratio, outline)
+    if glyph is None:
+        return base
+    image = base.copy()
+    theme = current_theme()
+    tone = pick_contrast_text_tone(style.derive_identicon_drawing(seed).base)
+    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+    font.setBold(True)
+    font.setPixelSize(max(1, round(size * GLYPH_SIZE_FRACTION)))
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    painter.setFont(font)
+    painter.setPen(QColor(theme.text_dark if tone is TextTone.DARK else theme.text_light))
+    painter.drawText(QRectF(0, 0, size, size), Qt.AlignmentFlag.AlignCenter, glyph)
     painter.end()
     return image
 
