@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QListView, QMessag
 from forenzo.core.directory.model import NodeFetched, NodeStarted, RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
 from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
+from forenzo.core.directory.refresh.service import start_relay_service
 from forenzo.core.directory.refresh.settings import load_refresh_settings, save_refresh_settings
 from forenzo.core.directory.relay_directory import RelayDirectory, clear_pending_relay_directory, clear_relay_directory
 from forenzo.core.directory.store.lease import RelayStoreBusyError
@@ -15,6 +16,7 @@ from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.settings.store import resolve_settings_database_path
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.directory.constants import (
+    AUTO_MODE_TEXT,
     CLEAR_ALL_BUTTON_TEXT,
     CLEAR_DIALOG_TEXT,
     CLEAR_DIALOG_TITLE,
@@ -65,7 +67,7 @@ class DirectoryPanel(QWidget):
         self._bridge.finished.connect(self._finish_relay_directory_refresh)
 
         self._plan_box = FlatComboBox()
-        self._plan_box.addItems(list(REFRESH_CONFIG_BUILDERS))
+        self._plan_box.addItems([AUTO_MODE_TEXT, *REFRESH_CONFIG_BUILDERS])
         self._plan_box.setFixedHeight(HEADER_HEIGHT)
         popup = self._plan_box.view().window()
         popup.setWindowFlags(popup.windowFlags() | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
@@ -140,10 +142,13 @@ class DirectoryPanel(QWidget):
 
     def _start_relay_directory_refresh(self) -> None:
         self._set_refresh_controls(running=True)
-        settings = load_refresh_settings(resolve_settings_database_path())
-        config = REFRESH_CONFIG_BUILDERS[self._plan_box.currentText()](settings)
         self._token = CancelToken()
-        future = start_relay_directory_refresh(config, self._bridge.updated.emit, self._token)
+        mode = self._plan_box.currentText()
+        if mode == AUTO_MODE_TEXT:
+            future = start_relay_service(self._bridge.updated.emit, self._token)
+        else:
+            config = REFRESH_CONFIG_BUILDERS[mode](load_refresh_settings(resolve_settings_database_path()))
+            future = start_relay_directory_refresh(config, self._bridge.updated.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)
 
     def _stop_relay_directory_refresh(self) -> None:

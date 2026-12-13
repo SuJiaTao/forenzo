@@ -18,13 +18,10 @@ from PySide6.QtWidgets import (
 from forenzo.core.directory.refresh.constants import REFRESH_SETTING_LIMITS
 from forenzo.core.directory.refresh.model import RefreshSettings
 from forenzo.gui.directory.constants import (
-    ADVANCED_SETTING_FIELDS,
-    ADVANCED_SETTINGS_TITLE,
-    MAIN_SETTING_FIELDS,
-    MAIN_SETTINGS_TITLE,
     SETTING_DECIMALS,
     SETTING_FLOAT_STEP,
     SETTINGS_CARD_MIN_WIDTH,
+    SETTINGS_CARDS,
     SETTINGS_DIALOG_ASPECT_RATIO,
     SETTINGS_DIALOG_TITLE,
 )
@@ -42,10 +39,7 @@ class RefreshSettingsDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        setting_cards = (
-            self._build_settings_card(MAIN_SETTINGS_TITLE, MAIN_SETTING_FIELDS),
-            self._build_settings_card(ADVANCED_SETTINGS_TITLE, ADVANCED_SETTING_FIELDS),
-        )
+        setting_cards = tuple(self._build_settings_card(title, setting_fields) for title, setting_fields in SETTINGS_CARDS)
         cards = QWidget()
         flow = FlowLayout(cards)
         flow.setContentsMargins(0, 0, 0, 0)

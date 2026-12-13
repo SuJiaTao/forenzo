@@ -29,6 +29,7 @@ class SeedPlan(RefreshPlan):
 @dataclass(frozen=True, slots=True)
 class DrainPlan(RefreshPlan):
     rules: UsabilityRules
+    limit: int | None
 
     @property
     @override
@@ -37,12 +38,18 @@ class DrainPlan(RefreshPlan):
 
     @override
     def select_refresh_seeds(self, records: Mapping[RelayUrl, RelayRecord], now: int) -> RelayDepths:
-        return {url: record.depth for url, record in records.items() if classify_relay_usability(record, self.rules) is RelayVerdict.PENDING}
+        pending = [(url, record.depth) for url, record in records.items() if classify_relay_usability(record, self.rules) is RelayVerdict.PENDING]
+        return dict(pending[: self.limit])
 
 
 @dataclass(frozen=True, slots=True)
-class StalePlan(RefreshPlan):
-    stale_after_s: int
+class HealthPlan(RefreshPlan):
+    core_depth: int
+    core_recheck_s: int
+    other_recheck_s: int
+    unusable_recheck_s: int
+    rules: UsabilityRules
+    limit: int | None
 
     @property
     @override
@@ -51,9 +58,22 @@ class StalePlan(RefreshPlan):
 
     @override
     def select_refresh_seeds(self, records: Mapping[RelayUrl, RelayRecord], now: int) -> RelayDepths:
-        stale = [record for record in records.values() if record.check is None or record.check.checked_at < now - self.stale_after_s]
-        stale.sort(key=lambda record: record.check.checked_at if record.check else 0)
-        return {record.url: record.depth for record in stale}
+        due: list[RelayRecord] = []
+        for record in records.values():
+            verdict = classify_relay_usability(record, self.rules)
+            if (
+                record.check is not None
+                and verdict is not RelayVerdict.PENDING
+                and record.check.checked_at < now - self._pick_recheck_interval(record, verdict)
+            ):
+                due.append(record)
+        due.sort(key=lambda record: record.check.checked_at if record.check else 0)
+        return {record.url: record.depth for record in due[: self.limit]}
+
+    def _pick_recheck_interval(self, record: RelayRecord, verdict: RelayVerdict) -> int:
+        if verdict is RelayVerdict.UNUSABLE:
+            return self.unusable_recheck_s
+        return self.core_recheck_s if record.depth <= self.core_depth else self.other_recheck_s
 
 
 @dataclass(frozen=True, slots=True)

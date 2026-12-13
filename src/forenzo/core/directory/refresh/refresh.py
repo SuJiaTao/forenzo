@@ -14,15 +14,15 @@ from forenzo.core.directory.refresh.constants import (
     BATCH_SIZE,
     BOOTSTRAP_SEEDS,
     FLUSH_INTERVAL_S,
-    FRONTIER_DEPTH_BIAS,
+    PERCENT,
 )
 from forenzo.core.directory.refresh.goals import build_refresh_stop_predicate
 from forenzo.core.directory.refresh.model import RefreshConfig, RefreshPlan, RefreshSettings, RefreshUpdate, RefreshUpdateCallback
-from forenzo.core.directory.refresh.plans import DrainPlan, FrontierPlan, SeedPlan, StalePlan
+from forenzo.core.directory.refresh.plans import DrainPlan, FrontierPlan, HealthPlan, SeedPlan
 from forenzo.core.directory.store.lease import acquire_relay_store_write_lease
 from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.directory.store.relay_store import open_relay_store
-from forenzo.core.directory.store.writer import open_relay_record_writer
+from forenzo.core.directory.store.writer import RelayRecordWriter, open_relay_record_writer
 from forenzo.core.directory.usability import build_default_usability_rules
 from forenzo.core.network.host import submit_network_work
 from forenzo.core.shared.cancellation import CancelToken
@@ -36,17 +36,26 @@ def build_seed_refresh_config(settings: RefreshSettings) -> RefreshConfig:
     return _build_refresh_config(plan, _build_timed_crawl_config(settings), settings.seed_new_relay_goal)
 
 
-def build_drain_refresh_config(settings: RefreshSettings) -> RefreshConfig:
-    return _build_refresh_config(DrainPlan(rules=build_default_usability_rules()), _build_check_only_crawl_config(settings), None)
+def build_drain_refresh_config(settings: RefreshSettings, limit: int | None = None) -> RefreshConfig:
+    return _build_refresh_config(DrainPlan(rules=build_default_usability_rules(), limit=limit), _build_check_only_crawl_config(settings), None)
 
 
-def build_stale_refresh_config(settings: RefreshSettings) -> RefreshConfig:
-    return _build_refresh_config(StalePlan(stale_after_s=settings.stale_after_s), _build_check_only_crawl_config(settings), None)
+def build_health_refresh_config(settings: RefreshSettings, limit: int | None = None) -> RefreshConfig:
+    plan = HealthPlan(
+        core_depth=settings.core_depth,
+        core_recheck_s=settings.core_recheck_s,
+        other_recheck_s=settings.other_recheck_s,
+        unusable_recheck_s=settings.unusable_recheck_s,
+        rules=build_default_usability_rules(),
+        limit=limit,
+    )
+    return _build_refresh_config(plan, _build_check_only_crawl_config(settings), None)
 
 
 def build_explore_refresh_config(settings: RefreshSettings) -> RefreshConfig:
-    plan = FrontierPlan(sample_size=settings.seed_sample_size, depth_bias=FRONTIER_DEPTH_BIAS, rules=build_default_usability_rules())
-    return _build_refresh_config(plan, _build_timed_crawl_config(settings), settings.seed_new_relay_goal)
+    depth_bias = settings.depth_bias_percent / PERCENT
+    plan = FrontierPlan(sample_size=settings.seed_sample_size, depth_bias=depth_bias, rules=build_default_usability_rules())
+    return _build_refresh_config(plan, _build_timed_crawl_config(settings), settings.explore_new_relay_goal)
 
 
 def _build_timed_crawl_config(settings: RefreshSettings) -> CrawlConfig:
@@ -81,19 +90,29 @@ def start_relay_directory_refresh(config: RefreshConfig, on_refresh_update: Refr
 
 async def refresh_relay_directory(config: RefreshConfig, on_refresh_update: RefreshUpdateCallback, token: CancelToken) -> None:
     with acquire_relay_store_write_lease(config.database_path):
-        records = _load_relay_records(config.database_path)
-        seeds = config.plan.select_refresh_seeds(records, int(time.time()))
-        should_stop = build_refresh_stop_predicate(config, frozenset(records))
-        _log.info("refresh with %s: %d known relays, %d seeds", type(config.plan).__name__, len(records), len(seeds))
+        records = load_relay_records(config.database_path)
         with open_relay_record_writer(config.database_path, config.batch_size, config.flush_interval_s) as writer:
-            async with aclosing(crawl_relays(config.crawl, seeds, config.plan.max_hops, should_stop, token)) as events:
-                async for event in events:
-                    record = apply_crawl_event_to_records(records, event, int(time.time()))
-                    if record is not None:
-                        writer.submit_relay_record(record)
-                    on_refresh_update(RefreshUpdate(event, record))
+            await run_refresh_batch(config, records, writer, on_refresh_update, token)
 
 
-def _load_relay_records(path: Path) -> dict[RelayUrl, RelayRecord]:
+async def run_refresh_batch(
+    config: RefreshConfig,
+    records: dict[RelayUrl, RelayRecord],
+    writer: RelayRecordWriter,
+    on_refresh_update: RefreshUpdateCallback,
+    token: CancelToken,
+) -> None:
+    seeds = config.plan.select_refresh_seeds(records, int(time.time()))
+    should_stop = build_refresh_stop_predicate(config, frozenset(records))
+    _log.info("refresh with %s: %d known relays, %d seeds", type(config.plan).__name__, len(records), len(seeds))
+    async with aclosing(crawl_relays(config.crawl, seeds, config.plan.max_hops, should_stop, token)) as events:
+        async for event in events:
+            record = apply_crawl_event_to_records(records, event, int(time.time()))
+            if record is not None:
+                writer.submit_relay_record(record)
+            on_refresh_update(RefreshUpdate(event, record))
+
+
+def load_relay_records(path: Path) -> dict[RelayUrl, RelayRecord]:
     with open_relay_store(path) as store:
         return store.load_relay_records()
