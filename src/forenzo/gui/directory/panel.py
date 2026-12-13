@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QListView, QMessag
 from forenzo.core.directory.model import NodeFetched, NodeStarted, RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
 from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
-from forenzo.core.directory.refresh.settings import load_refresh_settings
+from forenzo.core.directory.refresh.settings import load_refresh_settings, save_refresh_settings
 from forenzo.core.directory.relay_directory import RelayDirectory, clear_relay_directory
 from forenzo.core.directory.store.lease import RelayStoreBusyError
 from forenzo.core.directory.store.paths import resolve_directory_database_path
@@ -21,6 +21,7 @@ from forenzo.gui.directory.constants import (
     FILTER_PLACEHOLDER_TEXT,
     FORCE_STOP_BUTTON_TEXT,
     REFRESH_CONFIG_BUILDERS,
+    SETTINGS_BUTTON_TEXT,
     START_BUTTON_TEXT,
     STOP_BUTTON_TEXT,
     UPDATE_FLUSH_INTERVAL_MS,
@@ -30,6 +31,7 @@ from forenzo.gui.directory.relay_list.constants import RELAY_FILTER_ROLE, RELAY_
 from forenzo.gui.directory.relay_list.delegate import RelayItemDelegate
 from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
+from forenzo.gui.directory.settings_dialog import RefreshSettingsDialog
 from forenzo.gui.theme.constants import HEADER_HEIGHT, LAYOUT_GAP
 from forenzo.gui.ui.flat_combo_box import FlatComboBox
 from forenzo.gui.ui.header_button import HeaderButton
@@ -69,6 +71,8 @@ class DirectoryPanel(QWidget):
         self._stop_button.clicked.connect(self._stop_relay_directory_refresh)
         self._clear_button = HeaderButton(CLEAR_BUTTON_TEXT)
         self._clear_button.clicked.connect(self._clear_relay_directory)
+        self._settings_button = HeaderButton(SETTINGS_BUTTON_TEXT)
+        self._settings_button.clicked.connect(self._edit_refresh_settings)
         self._filter_box = QLineEdit()
         self._filter_box.setPlaceholderText(FILTER_PLACEHOLDER_TEXT)
         self._filter_box.setClearButtonEnabled(True)
@@ -79,6 +83,7 @@ class DirectoryPanel(QWidget):
         header.addWidget(self._start_button)
         header.addWidget(self._stop_button)
         header.addWidget(self._clear_button)
+        header.addWidget(self._settings_button)
         header.addStretch(1)
         header.addWidget(self._filter_box)
 
@@ -159,6 +164,12 @@ class DirectoryPanel(QWidget):
         self._model.reload_relay_urls()
         self._selected_url = None
         self._detail.setWidget(QWidget())
+
+    def _edit_refresh_settings(self) -> None:
+        path = resolve_settings_database_path()
+        dialog = RefreshSettingsDialog(load_refresh_settings(path), self)
+        if dialog.exec():
+            save_refresh_settings(path, dialog.read_refresh_settings())
 
     def _set_refresh_controls(self, *, running: bool) -> None:
         self._plan_box.setEnabled(not running)

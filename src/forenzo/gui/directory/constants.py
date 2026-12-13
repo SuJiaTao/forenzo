@@ -2,6 +2,7 @@ from typing import Final
 
 from forenzo.core.directory.model import RelayVerdict
 from forenzo.core.directory.refresh.refresh import build_drain_refresh_config, build_seed_refresh_config, build_stale_refresh_config
+from forenzo.gui.directory.model import SettingField
 
 START_BUTTON_TEXT: Final = "Start"
 STOP_BUTTON_TEXT: Final = "Stop"
@@ -9,6 +10,27 @@ FORCE_STOP_BUTTON_TEXT: Final = "Force stop"
 CLEAR_BUTTON_TEXT: Final = "Clear"
 CLEAR_DIALOG_TITLE: Final = "Clear relay directory"
 CLEAR_DIALOG_TEXT: Final = "Delete every stored relay? This cannot be undone."
+SETTINGS_BUTTON_TEXT: Final = "Settings…"
+SETTINGS_DIALOG_TITLE: Final = "Relay settings"
+MAIN_SETTINGS_TITLE: Final = "Refresh"
+ADVANCED_SETTINGS_TITLE: Final = "Advanced"
+SECONDS_PER_HOUR: Final = 3600
+SETTING_DECIMALS: Final = 1
+SETTING_FLOAT_STEP: Final = 0.5
+SETTINGS_DIALOG_ASPECT_RATIO: Final = 5 / 3
+SETTINGS_CARD_MIN_WIDTH: Final = 250
+MAIN_SETTING_FIELDS: Final = (
+    SettingField("seed_sample_size", "Seed sample size", "", 1),
+    SettingField("seed_new_relay_goal", "New-relay goal", "", 1),
+    SettingField("check_workers", "Parallel checks", "", 1),
+    SettingField("stale_after_s", "Re-check after", " h", SECONDS_PER_HOUR),
+)
+ADVANCED_SETTING_FIELDS: Final = (
+    SettingField("check_pages_per_relay", "Pages per relay", "", 1),
+    SettingField("connect_timeout_s", "Connect timeout", " s", 1),
+    SettingField("page_timeout_s", "Page timeout", " s", 1),
+    SettingField("nip11_timeout_s", "NIP-11 timeout", " s", 1),
+)
 FILTER_PLACEHOLDER_TEXT: Final = "Filter"
 FILTER_BOX_WIDTH: Final = 300
 UPDATE_FLUSH_INTERVAL_MS: Final = 100
