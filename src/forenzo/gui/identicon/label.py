@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QLabel
 from forenzo.core.identicon.style import IdenticonStyle
 from forenzo.gui.identicon.paint import render_identicon_image
 from forenzo.gui.media.image import render_avatar_image
-from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, IDENTICON_OBJECT_NAME
+from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, IDENTICON_OBJECT_NAME
 
 
 def build_identicon_label(style: IdenticonStyle, seed: bytes, size: int) -> QLabel:

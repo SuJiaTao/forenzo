@@ -22,7 +22,7 @@ from forenzo.gui.host.constants import (
     WINDOW_TITLE,
 )
 from forenzo.gui.host.log_panel.panel import LogPanel
-from forenzo.gui.shared.constants import LAYOUT_GAP
+from forenzo.gui.theme.constants import LAYOUT_GAP
 from forenzo.gui.users.panel import UserPanel
 
 

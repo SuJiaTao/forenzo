@@ -4,7 +4,7 @@ from PySide6.QtCore import QSizeF, Qt
 from PySide6.QtGui import QTextOption
 from PySide6.QtWidgets import QFrame, QSizePolicy, QTextEdit
 
-from forenzo.gui.shared.constants import TEXT_VIEW_OBJECT_NAME
+from forenzo.gui.theme.constants import TEXT_VIEW_OBJECT_NAME
 
 
 class WrappingTextView(QTextEdit):

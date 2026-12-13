@@ -10,7 +10,7 @@ from forenzo.gui.directory.constants import OLDEST_FIRST_VERDICTS
 from forenzo.gui.directory.relay_list.constants import FILTER_TEXT_SEPARATOR, RELAY_FILTER_ROLE, RELAY_ICON_SIZE
 from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.identicon.paint import render_outlined_identicon_image
-from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH
+from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH
 from forenzo.gui.theme.current import current_theme
 
 _ROOT_INDEX: Final = QModelIndex()

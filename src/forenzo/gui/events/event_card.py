@@ -13,17 +13,10 @@ from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.core.sampler.model import Sighting
 from forenzo.gui.events.card_frame import CardFrame
 from forenzo.gui.identicon.label import build_identicon_label
-from forenzo.gui.shared.constants import (
-    CONTENT_ICON_NAME,
-    IDENTICON_SIZE,
-    JSON_ICON_NAME,
-    JSON_TOGGLE_SIZE,
-    LAYOUT_GAP,
-    RELAY_SEPARATOR,
-    TITLE_SEPARATOR,
-)
-from forenzo.gui.shared.icon_switch import IconSwitch
-from forenzo.gui.shared.wrapping_text_view import WrappingTextView
+from forenzo.gui.theme.constants import LAYOUT_GAP
+from forenzo.gui.ui.constants import CONTENT_ICON_NAME, IDENTICON_SIZE, JSON_ICON_NAME, JSON_TOGGLE_SIZE, RELAY_SEPARATOR, TITLE_SEPARATOR
+from forenzo.gui.ui.icon_switch import IconSwitch
+from forenzo.gui.ui.wrapping_text_view import WrappingTextView
 
 
 class EventCard(QWidget):

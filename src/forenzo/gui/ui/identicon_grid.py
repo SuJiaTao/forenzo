@@ -5,7 +5,7 @@ from PySide6.QtCore import QEvent, QPoint, QRect
 from PySide6.QtGui import QHelpEvent, QImage, QPainter, QPaintEvent, QResizeEvent
 from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 
-from forenzo.gui.shared.constants import LAYOUT_GAP
+from forenzo.gui.theme.constants import LAYOUT_GAP
 
 
 class IdenticonGrid(QWidget):

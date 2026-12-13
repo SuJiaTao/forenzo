@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPaintEvent, Q
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from forenzo.gui.media.image import find_cover_source_rect
-from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, CARD_OVERLAY_GAP, CARD_PADDING
+from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, CARD_OVERLAY_GAP, CARD_PADDING
 from forenzo.gui.theme.current import current_theme
 from forenzo.gui.users.constants import BANNER_HEIGHT
 

@@ -3,8 +3,9 @@ from collections.abc import Callable
 from forenzo.core.directory.model import RelayUrl
 from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
 from forenzo.gui.identicon.paint import render_identicon_image
-from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, RELAY_STRIP_ICON_SIZE
-from forenzo.gui.shared.identicon_grid import IdenticonGrid
+from forenzo.gui.theme.constants import CARD_BORDER_RADIUS
+from forenzo.gui.ui.constants import RELAY_STRIP_ICON_SIZE
+from forenzo.gui.ui.identicon_grid import IdenticonGrid
 
 type RelayDescriber = Callable[[RelayUrl], str]
 

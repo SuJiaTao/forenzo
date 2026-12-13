@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from forenzo.gui.directory.relay_list.constants import RELAY_ICON_SIZE, RELAY_ITEM_PADDING
-from forenzo.gui.shared.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, LAYOUT_GAP
+from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, LAYOUT_GAP
 from forenzo.gui.theme.current import current_theme
 
 _INSET = CARD_BORDER_WIDTH + RELAY_ITEM_PADDING

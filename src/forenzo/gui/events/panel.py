@@ -12,7 +12,8 @@ from forenzo.core.sampler.sample import build_default_sampler_config, start_rela
 from forenzo.core.sampler.strategies import build_event_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.events.event_card import EventCard
-from forenzo.gui.shared.constants import CARD_SPACING, CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT, HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
+from forenzo.gui.theme.constants import CARD_SPACING, HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
+from forenzo.gui.ui.constants import CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
 
 _log = logging.getLogger(__name__)
 

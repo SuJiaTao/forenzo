@@ -15,10 +15,11 @@ from forenzo.gui.identicon.label import build_identicon_label, show_avatar_image
 from forenzo.gui.media.fetch_button import MediaFetchButton
 from forenzo.gui.media.fetcher import MediaFetcher, MediaImageResults
 from forenzo.gui.media.image import pick_worst_media_result, read_image_pixels
-from forenzo.gui.shared.constants import LAYOUT_GAP, TITLE_SEPARATOR
-from forenzo.gui.shared.json_switch_view import JsonSwitchView
-from forenzo.gui.shared.relay_strip import RelayDescriber, RelayStrip
-from forenzo.gui.shared.title_block import TitleBlock
+from forenzo.gui.theme.constants import LAYOUT_GAP
+from forenzo.gui.ui.constants import TITLE_SEPARATOR
+from forenzo.gui.ui.json_switch_view import JsonSwitchView
+from forenzo.gui.ui.relay_strip import RelayDescriber, RelayStrip
+from forenzo.gui.ui.title_block import TitleBlock
 from forenzo.gui.users.banner_frame import BannerFrame
 from forenzo.gui.users.constants import BRIDGED_LABEL, JSON_BLOCK_SEPARATOR, USER_AVATAR_SIZE
 from forenzo.gui.users.profile_view import ProfileFieldsView

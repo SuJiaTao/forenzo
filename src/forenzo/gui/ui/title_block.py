@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from forenzo.core.identicon.contrast import pick_contrast_text_tone
 from forenzo.core.identicon.model import HsvColor, TextTone
-from forenzo.gui.shared.constants import LAYOUT_GAP, NAME_COLOR_STYLE
+from forenzo.gui.theme.constants import LAYOUT_GAP, NAME_COLOR_STYLE
 from forenzo.gui.theme.current import current_theme
 
 

@@ -1,4 +1,4 @@
-from forenzo.gui.shared.constants import (
+from forenzo.gui.theme.constants import (
     BORDER_RADIUS,
     BUTTON_PADDING,
     CARD_BORDER_RADIUS,

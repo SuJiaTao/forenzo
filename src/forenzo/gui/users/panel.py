@@ -6,7 +6,7 @@ from typing import override
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QResizeEvent
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from forenzo.core.directory.model import RelayTrait, RelayUrl, RelayVerdict
 from forenzo.core.directory.relay_directory import RelayDirectory
@@ -20,7 +20,9 @@ from forenzo.core.shared.cancellation import CancelToken
 from forenzo.core.users.index import UserIndex
 from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.media.fetcher import MediaFetcher
-from forenzo.gui.shared.constants import CARD_SPACING, CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT, HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
+from forenzo.gui.theme.constants import CARD_SPACING, LAYOUT_GAP
+from forenzo.gui.ui.constants import CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
+from forenzo.gui.ui.header_button import HeaderButton
 from forenzo.gui.users.constants import LAYOUT_DELAY_MS, USER_CARD_MIN_WIDTH
 from forenzo.gui.users.user_card import UserCard
 
@@ -48,11 +50,9 @@ class UserPanel(QWidget):
         self._layout_timer.setInterval(LAYOUT_DELAY_MS)
         self._layout_timer.timeout.connect(self._lay_out_user_cards)
 
-        self._collect_button = QPushButton(COLLECT_BUTTON_TEXT)
-        self._collect_button.setFixedSize(START_BUTTON_WIDTH, HEADER_HEIGHT)
+        self._collect_button = HeaderButton(COLLECT_BUTTON_TEXT)
         self._collect_button.clicked.connect(self._start_user_sampling)
-        self._clear_button = QPushButton(CLEAR_BUTTON_TEXT)
-        self._clear_button.setFixedSize(START_BUTTON_WIDTH, HEADER_HEIGHT)
+        self._clear_button = HeaderButton(CLEAR_BUTTON_TEXT)
         self._clear_button.clicked.connect(self._clear_user_cards)
         header = QHBoxLayout()
         header.setSpacing(LAYOUT_GAP)

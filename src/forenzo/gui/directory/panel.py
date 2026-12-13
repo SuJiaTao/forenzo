@@ -2,7 +2,7 @@ import logging
 from concurrent.futures import Future
 
 from PySide6.QtCore import QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QListView, QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QListView, QMessageBox, QScrollArea, QSplitter, QVBoxLayout, QWidget
 
 from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
@@ -28,8 +28,9 @@ from forenzo.gui.directory.relay_list.constants import RELAY_FILTER_ROLE, RELAY_
 from forenzo.gui.directory.relay_list.delegate import RelayItemDelegate
 from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
-from forenzo.gui.shared.constants import HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
-from forenzo.gui.shared.flat_combo_box import FlatComboBox
+from forenzo.gui.theme.constants import HEADER_HEIGHT, LAYOUT_GAP
+from forenzo.gui.ui.flat_combo_box import FlatComboBox
+from forenzo.gui.ui.header_button import HeaderButton
 
 _log = logging.getLogger(__name__)
 
@@ -59,15 +60,12 @@ class DirectoryPanel(QWidget):
         popup = self._plan_box.view().window()
         popup.setWindowFlags(popup.windowFlags() | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self._start_button = QPushButton(START_BUTTON_TEXT)
-        self._start_button.setFixedSize(START_BUTTON_WIDTH, HEADER_HEIGHT)
+        self._start_button = HeaderButton(START_BUTTON_TEXT)
         self._start_button.clicked.connect(self._start_relay_directory_refresh)
-        self._stop_button = QPushButton(STOP_BUTTON_TEXT)
-        self._stop_button.setFixedSize(START_BUTTON_WIDTH, HEADER_HEIGHT)
+        self._stop_button = HeaderButton(STOP_BUTTON_TEXT)
         self._stop_button.setEnabled(False)
         self._stop_button.clicked.connect(self._stop_relay_directory_refresh)
-        self._clear_button = QPushButton(CLEAR_BUTTON_TEXT)
-        self._clear_button.setFixedSize(START_BUTTON_WIDTH, HEADER_HEIGHT)
+        self._clear_button = HeaderButton(CLEAR_BUTTON_TEXT)
         self._clear_button.clicked.connect(self._clear_relay_directory)
         self._filter_box = QLineEdit()
         self._filter_box.setPlaceholderText(FILTER_PLACEHOLDER_TEXT)

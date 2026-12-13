@@ -4,8 +4,9 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton
 
-from forenzo.gui.shared.constants import CARD_BORDER_WIDTH, SWITCH_ICON_SIZE
+from forenzo.gui.theme.constants import CARD_BORDER_WIDTH
 from forenzo.gui.theme.current import current_theme
+from forenzo.gui.ui.constants import SWITCH_ICON_SIZE
 
 
 class IconSwitch(QAbstractButton):

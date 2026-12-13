@@ -2,9 +2,9 @@ from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from forenzo.assets.icons import load_bootstrap_icon
-from forenzo.gui.shared.constants import CONTENT_ICON_NAME, JSON_ICON_NAME, JSON_TOGGLE_SIZE
-from forenzo.gui.shared.icon_switch import IconSwitch
-from forenzo.gui.shared.wrapping_text_view import WrappingTextView
+from forenzo.gui.ui.constants import CONTENT_ICON_NAME, JSON_ICON_NAME, JSON_TOGGLE_SIZE
+from forenzo.gui.ui.icon_switch import IconSwitch
+from forenzo.gui.ui.wrapping_text_view import WrappingTextView
 
 
 class JsonSwitchView(QWidget):
