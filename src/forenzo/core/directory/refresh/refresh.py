@@ -13,15 +13,10 @@ from forenzo.core.directory.records import apply_crawl_event_to_records
 from forenzo.core.directory.refresh.constants import (
     BATCH_SIZE,
     BOOTSTRAP_SEEDS,
-    CHECK_PAGES_PER_RELAY,
-    CHECK_WORKERS,
     FLUSH_INTERVAL_S,
-    SEED_NEW_RELAY_GOAL,
-    SEED_SAMPLE_SIZE,
-    STALE_AFTER_S,
 )
 from forenzo.core.directory.refresh.goals import build_refresh_stop_predicate
-from forenzo.core.directory.refresh.model import RefreshConfig, RefreshPlan, RefreshUpdate, RefreshUpdateCallback
+from forenzo.core.directory.refresh.model import RefreshConfig, RefreshPlan, RefreshSettings, RefreshUpdate, RefreshUpdateCallback
 from forenzo.core.directory.refresh.plans import DrainPlan, SeedPlan, StalePlan
 from forenzo.core.directory.store.lease import acquire_relay_store_write_lease
 from forenzo.core.directory.store.paths import resolve_directory_database_path
@@ -33,22 +28,31 @@ from forenzo.core.shared.cancellation import CancelToken, run_until_cancelled
 _log = logging.getLogger(__name__)
 
 
-def build_seed_refresh_config() -> RefreshConfig:
+def build_seed_refresh_config(settings: RefreshSettings) -> RefreshConfig:
     seeds = tuple(url for raw in BOOTSTRAP_SEEDS if (url := normalize_relay_url(raw)) is not None)
-    plan = SeedPlan(bootstrap_seeds=seeds, sample_size=SEED_SAMPLE_SIZE, rules=build_default_usability_rules())
-    return _build_refresh_config(plan, build_default_config(), SEED_NEW_RELAY_GOAL)
+    plan = SeedPlan(bootstrap_seeds=seeds, sample_size=settings.seed_sample_size, rules=build_default_usability_rules())
+    return _build_refresh_config(plan, _build_timed_crawl_config(settings), settings.seed_new_relay_goal)
 
 
-def build_drain_refresh_config() -> RefreshConfig:
-    return _build_refresh_config(DrainPlan(rules=build_default_usability_rules()), _build_check_only_crawl_config(), None)
+def build_drain_refresh_config(settings: RefreshSettings) -> RefreshConfig:
+    return _build_refresh_config(DrainPlan(rules=build_default_usability_rules()), _build_check_only_crawl_config(settings), None)
 
 
-def build_stale_refresh_config() -> RefreshConfig:
-    return _build_refresh_config(StalePlan(stale_after_s=STALE_AFTER_S), _build_check_only_crawl_config(), None)
+def build_stale_refresh_config(settings: RefreshSettings) -> RefreshConfig:
+    return _build_refresh_config(StalePlan(stale_after_s=settings.stale_after_s), _build_check_only_crawl_config(settings), None)
 
 
-def _build_check_only_crawl_config() -> CrawlConfig:
-    return replace(build_default_config(), max_pages_per_relay=CHECK_PAGES_PER_RELAY, workers=CHECK_WORKERS)
+def _build_timed_crawl_config(settings: RefreshSettings) -> CrawlConfig:
+    return replace(
+        build_default_config(),
+        connect_timeout_s=settings.connect_timeout_s,
+        page_timeout_s=settings.page_timeout_s,
+        nip11_timeout_s=settings.nip11_timeout_s,
+    )
+
+
+def _build_check_only_crawl_config(settings: RefreshSettings) -> CrawlConfig:
+    return replace(_build_timed_crawl_config(settings), max_pages_per_relay=settings.check_pages_per_relay, workers=settings.check_workers)
 
 
 def _build_refresh_config(plan: RefreshPlan, crawl: CrawlConfig, new_relay_goal: int | None) -> RefreshConfig:

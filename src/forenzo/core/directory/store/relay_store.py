@@ -15,6 +15,7 @@ from forenzo.core.directory.store.constants import (
     SELECT_RECORDS_SQL,
     SELF_SOURCE,
 )
+from forenzo.core.shared.sqlite import migrate_sqlite_schema
 
 
 class RelayStore:
@@ -79,18 +80,10 @@ def open_relay_store(path: Path) -> Generator[RelayStore]:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA journal_mode = WAL")
         connection.execute("PRAGMA foreign_keys = ON")
-        _migrate_relay_store(connection)
+        migrate_sqlite_schema(connection, MIGRATIONS, "directory")
         yield RelayStore(connection)
     finally:
         connection.close()
-
-
-def _migrate_relay_store(connection: sqlite3.Connection) -> None:
-    version: int = connection.execute("PRAGMA user_version").fetchone()[0]
-    if version > max(MIGRATIONS):
-        raise RuntimeError(f"directory database version {version} is newer than supported ({max(MIGRATIONS)})")
-    for number in sorted(number for number in MIGRATIONS if number > version):
-        connection.executescript(f"BEGIN; {MIGRATIONS[number]} PRAGMA user_version = {number}; COMMIT;")
 
 
 def _build_relay_record(row: sqlite3.Row) -> RelayRecord:

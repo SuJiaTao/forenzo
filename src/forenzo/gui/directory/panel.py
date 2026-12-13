@@ -7,9 +7,11 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QListView, QMessag
 from forenzo.core.directory.model import NodeFetched, NodeStarted, RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
 from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
+from forenzo.core.directory.refresh.settings import load_refresh_settings
 from forenzo.core.directory.relay_directory import RelayDirectory, clear_relay_directory
 from forenzo.core.directory.store.lease import RelayStoreBusyError
 from forenzo.core.directory.store.paths import resolve_directory_database_path
+from forenzo.core.settings.store import resolve_settings_database_path
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.directory.constants import (
     CLEAR_BUTTON_TEXT,
@@ -124,7 +126,8 @@ class DirectoryPanel(QWidget):
 
     def _start_relay_directory_refresh(self) -> None:
         self._set_refresh_controls(running=True)
-        config = REFRESH_CONFIG_BUILDERS[self._plan_box.currentText()]()
+        settings = load_refresh_settings(resolve_settings_database_path())
+        config = REFRESH_CONFIG_BUILDERS[self._plan_box.currentText()](settings)
         self._token = CancelToken()
         future = start_relay_directory_refresh(config, self._bridge.updated.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)
