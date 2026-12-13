@@ -12,7 +12,7 @@ from forenzo.core.directory.crawler.fetch import is_transient_error, open_relay_
 from forenzo.core.directory.crawler.scheduler import HostScheduler
 from forenzo.core.directory.model import RelayUrl
 from forenzo.core.sampler.constants import MAX_SAMPLED_RELAYS, SAMPLE_TARGET, SAMPLE_WORKERS
-from forenzo.core.sampler.model import SamplerConfig, SampleStrategy, Sighting, SightingCallback
+from forenzo.core.sampler.model import SampleFetcher, SamplerConfig, SampleStrategy, Sighting, SightingCallback
 from forenzo.core.shared.cancellation import CancelToken, run_until_cancelled
 
 _log = logging.getLogger(__name__)
@@ -52,6 +52,8 @@ async def sample_relays(
     run = _SampleRun(config, strategy, known_keys, on_sighting, token)
     pending = iter(urls[: config.max_relays])
     await asyncio.gather(*(run.sample_pending_relays(pending) for _ in range(config.workers)))
+    if not run.is_stopping:
+        await run.sample_followup_relays()
     _log.info("sampling finished: %d unique samples, %d new, %d forged", run.unique_count, run.new_count, run.forged_count)
 
 
@@ -90,9 +92,15 @@ class _SampleRun:
 
     async def sample_pending_relays(self, pending: Iterator[RelayUrl]) -> None:
         while not self.is_stopping and (url := next(pending, None)) is not None:
-            await self._sample_relay(url)
+            await self._sample_relay(url, self._strategy.fetch_relay_samples)
 
-    async def _sample_relay(self, url: RelayUrl) -> None:
+    async def sample_followup_relays(self) -> None:
+        for url in self._strategy.followup_urls:
+            if self.is_stopping:
+                return
+            await self._sample_relay(url, self._strategy.fetch_followup_samples)
+
+    async def _sample_relay(self, url: RelayUrl, fetch: SampleFetcher) -> None:
         if self._scheduler.is_host_unreachable(url):
             _log.info("%s: skipped, %s", url, HOST_UNREACHABLE_REASON)
             return
@@ -101,7 +109,7 @@ class _SampleRun:
             await self._scheduler.wait_for_host_slot(url)
             error = await reader.connect_to_relay(self._config.crawl.connect_timeout_s)
             if error is None:
-                events, error = await self._strategy.fetch_relay_samples(url, reader, partial(self._scheduler.wait_for_host_slot, url))
+                events, error = await fetch(url, reader, partial(self._scheduler.wait_for_host_slot, url))
         self._record_host_outcome(url, events, error)
         new, forged = self._emit_sightings(url, events)
         _log.info("%s: %d samples, %d new, %d forged%s", url, len(events), new, forged, f", {error}" if error else "")

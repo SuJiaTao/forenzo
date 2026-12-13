@@ -25,9 +25,15 @@ class SamplerConfig:
 
 type SightingCallback = Callable[[Sighting], None]
 type SlotWaiter = Callable[[], Awaitable[None]]
+type SampleFetcher = Callable[[RelayUrl, RelayReader, SlotWaiter], Awaitable[tuple[list[ns.Event], str | None]]]
 
 
 class SampleStrategy(Protocol):
+    @property
+    def followup_urls(self) -> tuple[RelayUrl, ...]: ...
+
     async def fetch_relay_samples(self, url: RelayUrl, reader: RelayReader, wait_for_slot: SlotWaiter) -> tuple[list[ns.Event], str | None]: ...
+
+    async def fetch_followup_samples(self, url: RelayUrl, reader: RelayReader, wait_for_slot: SlotWaiter) -> tuple[list[ns.Event], str | None]: ...
 
     def read_sample_key(self, event: ns.Event) -> str: ...

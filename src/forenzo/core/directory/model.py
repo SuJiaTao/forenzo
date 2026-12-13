@@ -54,6 +54,7 @@ class RelayTrait(Enum):
     GAVE_UP = auto()
     REFUSED = auto()
     STOPPED = auto()
+    INDEXER = auto()
 
 
 @dataclass(frozen=True, slots=True)

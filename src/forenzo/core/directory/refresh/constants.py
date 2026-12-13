@@ -9,6 +9,8 @@ BOOTSTRAP_SEEDS: Final = (
     "wss://relay.ditto.pub",
     "wss://purplepag.es",
     "wss://indexer.coracle.social",
+    "wss://user.kindpag.es",
+    "wss://relay.nos.social",
     "wss://directory.yabu.me",
 )
 SEED_SAMPLE_SIZE: Final = 20

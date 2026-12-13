@@ -16,3 +16,4 @@ UNUSABLE_TRAITS: Final = frozenset(
     {RelayTrait.PARTIAL, RelayTrait.GAVE_UP, RelayTrait.REFUSED, RelayTrait.NO_RELAY_INFO, RelayTrait.WRITES_RESTRICTED}
 )
 AUTH_TRAITS: Final = frozenset({RelayTrait.AUTH_REQUIRED, RelayTrait.AUTH_CHALLENGED})
+KNOWN_INDEXER_URLS: Final = frozenset({"wss://purplepag.es", "wss://user.kindpag.es", "wss://relay.nos.social", "wss://indexer.coracle.social"})

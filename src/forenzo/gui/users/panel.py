@@ -8,8 +8,10 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from forenzo.core.directory.model import RelayVerdict
+from forenzo.core.directory.model import RelayTrait, RelayVerdict
 from forenzo.core.directory.relay_directory import RelayDirectory
+from forenzo.core.directory.usability import collect_relay_traits
+from forenzo.core.sampler.constants import MAX_FOLLOWUP_RELAYS
 from forenzo.core.sampler.model import Sighting
 from forenzo.core.sampler.sample import build_default_sampler_config, start_relay_sampling
 from forenzo.core.sampler.strategies import build_user_sample_strategy
@@ -85,12 +87,15 @@ class UserPanel(QWidget):
         self._layout_timer.start()
 
     def _start_user_sampling(self) -> None:
-        urls = list(self._directory.select_relay_records_by_verdict(RelayVerdict.AVAILABLE))
-        secrets.SystemRandom().shuffle(urls)
+        available = self._directory.select_relay_records_by_verdict(RelayVerdict.AVAILABLE)
+        urls = list(available)
+        indexers = [url for url, record in available.items() if RelayTrait.INDEXER in collect_relay_traits(record)]
+        for shuffled in (urls, indexers):
+            secrets.SystemRandom().shuffle(shuffled)
         self._set_sampling_controls(running=True)
         self._token = CancelToken()
         config = build_default_sampler_config()
-        strategy = build_user_sample_strategy(config.crawl)
+        strategy = build_user_sample_strategy(config.crawl, tuple(indexers[:MAX_FOLLOWUP_RELAYS]))
         future = start_relay_sampling(urls, config, strategy, self._index.snapshot_user_keys(), self._bridge.sighted.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)
 

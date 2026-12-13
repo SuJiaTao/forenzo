@@ -3,6 +3,7 @@ from forenzo.core.directory.constants import (
     DEFAULT_ACCEPTS_PAID_RELAYS,
     DEFAULT_CAN_AUTHENTICATE,
     DEFAULT_MAX_POW_DIFFICULTY,
+    KNOWN_INDEXER_URLS,
     STATUS_TRAITS,
     UNUSABLE_TRAITS,
 )
@@ -21,7 +22,8 @@ def build_default_usability_rules() -> UsabilityRules:
 def collect_relay_traits(record: RelayRecord) -> frozenset[RelayTrait]:
     if record.check is None:
         return frozenset()
-    return frozenset(_collect_relay_check_traits(record.check) | _collect_relay_info_traits(record.info))
+    known: set[RelayTrait] = {RelayTrait.INDEXER} if record.url in KNOWN_INDEXER_URLS else set()
+    return frozenset(_collect_relay_check_traits(record.check) | _collect_relay_info_traits(record.info) | known)
 
 
 def classify_relay_usability(record: RelayRecord, rules: UsabilityRules) -> RelayVerdict:
