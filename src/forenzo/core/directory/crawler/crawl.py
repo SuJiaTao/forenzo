@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Iterable
+from collections.abc import AsyncGenerator
 
 from forenzo.core.directory.crawler.constants import (
     BASE_BACKOFF_S,
@@ -34,6 +34,7 @@ from forenzo.core.directory.model import (
     NodeFetched,
     NodeInfoFetched,
     NodeStarted,
+    RelayDepths,
     RelayUrl,
     StopReason,
 )
@@ -70,14 +71,14 @@ def never_stop_crawl(_event: CrawlEvent) -> bool:
 
 async def crawl_relays(
     config: CrawlConfig,
-    seeds: Iterable[RelayUrl],
-    max_depth: int | None,
+    seeds: RelayDepths,
+    max_hops: int | None,
     should_stop: CrawlStopPredicate = never_stop_crawl,
     token: CancelToken | None = None,
 ) -> AsyncGenerator[CrawlEvent]:
-    run = _CrawlRun(config, max_depth, should_stop, token or CancelToken())
-    for seed in seeds:
-        run.discover_relay(seed, 0, None, None)
+    run = _CrawlRun(config, max_hops, should_stop, token or CancelToken())
+    for seed, depth in seeds.items():
+        run.discover_relay(seed, depth, 0, None, None)
     processor = asyncio.create_task(run.process_pending_relays())
     try:
         while (event := await run.next_crawl_event()) is not None:
@@ -93,9 +94,9 @@ async def crawl_relays(
 
 
 class _CrawlRun:
-    def __init__(self, config: CrawlConfig, max_depth: int | None, should_stop: CrawlStopPredicate, token: CancelToken) -> None:
+    def __init__(self, config: CrawlConfig, max_hops: int | None, should_stop: CrawlStopPredicate, token: CancelToken) -> None:
         self._config = config
-        self._max_depth = max_depth
+        self._max_hops = max_hops
         self._should_stop = should_stop
         self._token = token
         self._goal_reached = False
@@ -135,8 +136,8 @@ class _CrawlRun:
     async def next_crawl_event(self) -> CrawlEvent | None:
         return await self._events.get()
 
-    def discover_relay(self, url: RelayUrl, depth: int, parent: RelayUrl | None, via: ListKind | None) -> bool:
-        if self._max_depth is not None and depth > self._max_depth:
+    def discover_relay(self, url: RelayUrl, depth: int, hops: int, parent: RelayUrl | None, via: ListKind | None) -> bool:
+        if self._max_hops is not None and hops > self._max_hops:
             return False
         if url in self._seen or url in self._dropped:
             return False
@@ -144,7 +145,7 @@ class _CrawlRun:
             self._dropped.add(url)
             _log.debug("node cap reached, dropping %s", url)
             return False
-        node = NodeDiscovered(url=url, depth=depth, parent=parent, via=via)
+        node = NodeDiscovered(url=url, depth=depth, hops=hops, parent=parent, via=via)
         self._seen.add(url)
         self._emit_crawl_event(node)
         self._pending.put_nowait(node)
@@ -176,7 +177,8 @@ class _CrawlRun:
             "%s: %s, %d events, %d attempts%s %s", node.url, fetch.status.name, fetch.event_count, fetch.attempts, auth_text, fetch.reason or ""
         )
         self._emit_crawl_event(NodeInfoFetched(node.url, info))
-        self._emit_crawl_event(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason, auth_challenged))
+        explored = self._max_hops != 0 and fetch.status is FetchStatus.OK
+        self._emit_crawl_event(NodeFetched(node.url, fetch.status, fetch.event_count, fetch.attempts, fetch.reason, auth_challenged, explored))
 
     def _emit_crawl_event(self, event: CrawlEvent) -> None:
         self._events.put_nowait(event)
@@ -224,7 +226,11 @@ class _CrawlRun:
             new_ids = page.event_ids - seen_ids
             seen_ids |= new_ids
             new_lists = [relay_list for relay_list in page.lists if relay_list.event_id in new_ids]
-            discovered = [self.discover_relay(url, node.depth + 1, node.url, relay_list.kind) for relay_list in new_lists for url in relay_list.urls]
+            discovered = [
+                self.discover_relay(url, node.depth + 1, node.hops + 1, node.url, relay_list.kind)
+                for relay_list in new_lists
+                for url in relay_list.urls
+            ]
             dry_pages = 0 if any(discovered) else dry_pages + 1
             if page.error is not None:
                 return self._build_failed_list_fetch(len(seen_ids), attempts, page.error)

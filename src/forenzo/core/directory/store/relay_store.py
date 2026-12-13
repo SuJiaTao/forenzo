@@ -8,12 +8,12 @@ from forenzo.core.directory.model import FetchStatus, ListKind, RelayCheck, Rela
 from forenzo.core.directory.store.constants import (
     DELETE_RECORDS_SQL,
     DELETE_URL_SQL,
-    INSERT_RELAY_SQL,
     MIGRATIONS,
     REPLACE_CHECK_SQL,
     REPLACE_INFO_SQL,
     SELECT_RECORDS_SQL,
     SELF_SOURCE,
+    UPSERT_RELAY_SQL,
 )
 from forenzo.core.shared.sqlite import migrate_sqlite_schema
 
@@ -25,7 +25,9 @@ class RelayStore:
     def save_relay_records(self, records: Iterable[RelayRecord]) -> None:
         with self._connection:
             for record in records:
-                self._connection.execute(INSERT_RELAY_SQL, (record.url, record.first_seen_at, record.depth, record.parent, record.via))
+                self._connection.execute(
+                    UPSERT_RELAY_SQL, (record.url, record.first_seen_at, record.depth, record.parent, record.via, record.explored_at)
+                )
                 if (check := record.check) is not None:
                     self._connection.execute(
                         REPLACE_CHECK_SQL,
@@ -105,4 +107,4 @@ def _build_relay_record(row: sqlite3.Row) -> RelayRecord:
             row["raw_json"],
         )
     via = None if row["via"] is None else ListKind(row["via"])
-    return RelayRecord(row["url"], row["first_seen_at"], row["depth"], row["parent"], via, check, info)
+    return RelayRecord(row["url"], row["first_seen_at"], row["depth"], row["parent"], via, check, info, row["explored_at"])

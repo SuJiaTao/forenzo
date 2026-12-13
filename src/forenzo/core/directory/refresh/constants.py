@@ -31,3 +31,4 @@ REFRESH_SETTING_LIMITS: Final = {
     "page_timeout_s": (0.5, 30.0),
     "nip11_timeout_s": (0.5, 30.0),
 }
+FRONTIER_DEPTH_BIAS: Final = 0.75

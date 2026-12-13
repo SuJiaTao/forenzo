@@ -1,9 +1,10 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum, IntEnum, auto
 from typing import NewType
 
 RelayUrl = NewType("RelayUrl", str)
+type RelayDepths = Mapping[RelayUrl, int]
 
 
 class ListKind(IntEnum):
@@ -66,6 +67,7 @@ class NodeStarted:
 class NodeDiscovered:
     url: RelayUrl
     depth: int
+    hops: int
     parent: RelayUrl | None
     via: ListKind | None
 
@@ -78,6 +80,7 @@ class NodeFetched:
     attempts: int
     reason: str | None
     auth_challenged: bool
+    explored: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +132,7 @@ class RelayRecord:
     via: ListKind | None
     check: RelayCheck | None
     info: RelayInfo | None
+    explored_at: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

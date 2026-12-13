@@ -4,15 +4,15 @@ from pathlib import Path
 from typing import Protocol
 
 from forenzo.core.directory.crawler.constants import CONNECT_TIMEOUT_S, NIP11_TIMEOUT_S, PAGE_TIMEOUT_S
-from forenzo.core.directory.model import CrawlConfig, CrawlEvent, RelayRecord, RelayUrl
+from forenzo.core.directory.model import CrawlConfig, CrawlEvent, RelayDepths, RelayRecord, RelayUrl
 from forenzo.core.directory.refresh.constants import CHECK_PAGES_PER_RELAY, CHECK_WORKERS, SEED_NEW_RELAY_GOAL, SEED_SAMPLE_SIZE, STALE_AFTER_S
 
 
 class RefreshPlan(Protocol):
     @property
-    def max_depth(self) -> int | None: ...
+    def max_hops(self) -> int | None: ...
 
-    def select_refresh_seeds(self, records: Mapping[RelayUrl, RelayRecord], now: int) -> tuple[RelayUrl, ...]: ...
+    def select_refresh_seeds(self, records: Mapping[RelayUrl, RelayRecord], now: int) -> RelayDepths: ...
 
 
 @dataclass(frozen=True, slots=True)

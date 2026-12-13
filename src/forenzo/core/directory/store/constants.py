@@ -37,13 +37,17 @@ MIGRATIONS: Final = {
         raw_json TEXT NOT NULL
     );
     """,
+    2: "ALTER TABLE relays ADD COLUMN explored_at INTEGER;",
 }
 
-INSERT_RELAY_SQL: Final = "INSERT OR IGNORE INTO relays VALUES (?, ?, ?, ?, ?)"
+UPSERT_RELAY_SQL: Final = """
+    INSERT INTO relays VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (url) DO UPDATE SET depth = excluded.depth, parent = excluded.parent, via = excluded.via, explored_at = excluded.explored_at
+"""
 REPLACE_CHECK_SQL: Final = "INSERT OR REPLACE INTO relay_checks VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 REPLACE_INFO_SQL: Final = "INSERT OR REPLACE INTO relay_info VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 SELECT_RECORDS_SQL: Final = """
-    SELECT r.url, r.first_seen_at, r.depth, r.parent, r.via,
+    SELECT r.url, r.first_seen_at, r.depth, r.parent, r.via, r.explored_at,
            c.checked_at, c.status, c.event_count, c.attempts, c.reason, c.auth_challenged,
            i.name, i.software, i.supported_nips, i.auth_required, i.payment_required,
            i.restricted_writes, i.min_pow_difficulty, i.raw_json
