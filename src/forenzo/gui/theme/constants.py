@@ -21,3 +21,4 @@ IDENTICON_OBJECT_NAME: Final = "identicon"
 FIELD_TABLE_OBJECT_NAME: Final = "fieldTable"
 CARD_OVERLAY_GAP: Final = 4
 NAME_COLOR_STYLE: Final = "color: {color};"
+CARD_OBJECT_NAME: Final = "card"

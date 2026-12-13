@@ -15,6 +15,3 @@ UPDATE_FLUSH_INTERVAL_MS: Final = 100
 REFRESH_CONFIG_BUILDERS: Final = {"Seed": build_seed_refresh_config, "Drain": build_drain_refresh_config, "Refresh": build_stale_refresh_config}
 VERDICT_TITLES: Final = {RelayVerdict.PENDING: "Pending", RelayVerdict.AVAILABLE: "Available", RelayVerdict.UNUSABLE: "Unusable"}
 OLDEST_FIRST_VERDICTS: Final = frozenset({RelayVerdict.PENDING})
-RELAY_CARD_OBJECT_NAME: Final = "relayCard"
-RELAY_CARD_STYLE: Final = "QFrame#{name} {{ border: {width}px solid {border}; border-radius: {radius}px; }}"
-RELAY_CARD_ICON_SIZE: Final = 48

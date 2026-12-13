@@ -13,5 +13,3 @@ class Theme:
     card_border: str
     identicon_background: str
     media_disc: str
-    text_dark: str
-    text_light: str

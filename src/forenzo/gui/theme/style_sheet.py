@@ -3,6 +3,7 @@ from forenzo.gui.theme.constants import (
     BUTTON_PADDING,
     CARD_BORDER_RADIUS,
     CARD_BORDER_WIDTH,
+    CARD_OBJECT_NAME,
     COMBO_DROP_DOWN_WIDTH,
     FIELD_TABLE_OBJECT_NAME,
     IDENTICON_OBJECT_NAME,
@@ -43,6 +44,7 @@ QPlainTextEdit {{ background: {theme.window}; border: 1px solid {theme.outline};
 QTextEdit#{TEXT_VIEW_OBJECT_NAME} {{ background: transparent; }}
 QLabel#{IDENTICON_OBJECT_NAME} {{ border: {CARD_BORDER_WIDTH}px solid {theme.card_border}; border-radius: {CARD_BORDER_RADIUS}px; }}
 QFrame#{FIELD_TABLE_OBJECT_NAME} {{ border: {CARD_BORDER_WIDTH}px solid {theme.card_border}; border-radius: {CARD_BORDER_RADIUS}px; }}
+QFrame#{CARD_OBJECT_NAME} {{ border: {CARD_BORDER_WIDTH}px solid {theme.card_border}; border-radius: {CARD_BORDER_RADIUS}px; }}
 QSplitter::handle {{ background: {theme.window}; }}
 QTabWidget::pane {{ border: none; }}
 QTabBar::tab {{

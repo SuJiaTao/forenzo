@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from enum import Enum, IntEnum, auto
+from enum import IntEnum
 
 
 class TileCorner(IntEnum):
@@ -7,11 +7,6 @@ class TileCorner(IntEnum):
     TOP_RIGHT = 1
     BOTTOM_LEFT = 2
     BOTTOM_RIGHT = 3
-
-
-class TextTone(Enum):
-    DARK = auto()
-    LIGHT = auto()
 
 
 @dataclass(frozen=True, slots=True)

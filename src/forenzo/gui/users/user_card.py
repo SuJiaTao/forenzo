@@ -2,7 +2,6 @@ import time
 from typing import cast
 
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from forenzo.core.content.format import format_event_age, format_event_json, format_npub, format_short_npub
 from forenzo.core.content.parse import parse_event_view
@@ -15,41 +14,40 @@ from forenzo.gui.identicon.label import build_identicon_label, show_avatar_image
 from forenzo.gui.media.fetch_button import MediaFetchButton
 from forenzo.gui.media.fetcher import MediaFetcher, MediaImageResults
 from forenzo.gui.media.image import pick_worst_media_result, read_image_pixels
-from forenzo.gui.theme.constants import LAYOUT_GAP
-from forenzo.gui.ui.constants import TITLE_SEPARATOR
+from forenzo.gui.ui.banner_strip import BannerStrip
+from forenzo.gui.ui.card import Card
+from forenzo.gui.ui.constants import CARD_ICON_SIZE, TITLE_SEPARATOR
 from forenzo.gui.ui.json_switch_view import JsonSwitchView
 from forenzo.gui.ui.relay_strip import RelayDescriber, RelayStrip
 from forenzo.gui.ui.title_block import TitleBlock
-from forenzo.gui.users.banner_frame import BannerFrame
-from forenzo.gui.users.constants import BRIDGED_LABEL, JSON_BLOCK_SEPARATOR, USER_AVATAR_SIZE
+from forenzo.gui.users.constants import BRIDGED_LABEL, JSON_BLOCK_SEPARATOR
 from forenzo.gui.users.profile_view import ProfileFieldsView
 
 
-class UserCard(QWidget):
+class UserCard(Card):
     def __init__(self, record: UserRecord, fetcher: MediaFetcher, describe_relay: RelayDescriber) -> None:
-        super().__init__()
         pubkey = bytes.fromhex(record.pubkey)
         base = TRUCHET_IDENTICON_STYLE.derive_identicon_drawing(pubkey).base
+        avatar = build_identicon_label(TRUCHET_IDENTICON_STYLE, pubkey, CARD_ICON_SIZE)
+        title = TitleBlock()
+        title.setToolTip(format_npub(pubkey))
+        media_button = MediaFetchButton()
+        fields_view = ProfileFieldsView(describe_relay)
+        body = JsonSwitchView(fields_view)
+        banner = BannerStrip(QColor.fromHsvF(base.hue, base.saturation, base.value), media_button)
+        relay_strip = RelayStrip(describe_relay)
+        super().__init__(avatar, title, body.json_toggle, body, banner=banner, footer=relay_strip)
         self._pubkey = record.pubkey
         self._fetcher = fetcher
-        self._avatar = build_identicon_label(TRUCHET_IDENTICON_STYLE, pubkey, USER_AVATAR_SIZE)
-        self._media_button = MediaFetchButton()
+        self._avatar = avatar
+        self._title = title
+        self._media_button = media_button
         self._media_button.clicked.connect(self._request_media_images)
-        self._title = TitleBlock()
-        self._title.setToolTip(format_npub(pubkey))
-        self._title.show_title_color(base)
         self._profile_json = record.profile_json
-        self._fields_view = ProfileFieldsView(describe_relay)
-        self._body = JsonSwitchView(self._fields_view)
-        self._relay_strip = RelayStrip(describe_relay)
-        banner_color = QColor.fromHsvF(base.hue, base.saturation, base.value)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(LAYOUT_GAP)
-        self._banner = BannerFrame(self._body, self._avatar, self._title, self._media_button, self._body.json_toggle, banner_color)
-        layout.addWidget(self._banner)
-        layout.addWidget(self._relay_strip)
+        self._fields_view = fields_view
+        self._body = body
+        self._banner = banner
+        self._relay_strip = relay_strip
         self.show_user_record(record)
 
     def show_user_record(self, record: UserRecord) -> None:
@@ -85,6 +83,5 @@ class UserCard(QWidget):
             self._banner.show_banner_image(banner.image)
         elif picture is not None and picture.image is not None and (dominant := pick_dominant_color(read_image_pixels(picture.image))) is not None:
             self._banner.show_banner_color(QColor.fromHsvF(dominant.hue, dominant.saturation, dominant.value))
-            self._title.show_title_color(dominant)
         worst = pick_worst_media_result([result for result in (picture, banner) if result is not None])
         self._media_button.show_media_fetch_status(worst.status, worst.detail)
