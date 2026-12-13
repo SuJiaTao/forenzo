@@ -4,8 +4,8 @@ from typing import Protocol
 
 import nostr_sdk as ns
 
-from forenzo.core.directory.crawler.fetch import RelayReader
 from forenzo.core.directory.model import CrawlConfig, RelayUrl
+from forenzo.core.network.relay_reader import RelayReader
 
 
 @dataclass(frozen=True, slots=True)

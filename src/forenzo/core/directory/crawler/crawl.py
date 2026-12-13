@@ -17,10 +17,9 @@ from forenzo.core.directory.crawler.constants import (
     NODE_CAP,
     PAGE_TIMEOUT_S,
     SATURATION_PAGES,
-    TIMEOUT_REASON,
     WORKERS,
 )
-from forenzo.core.directory.crawler.fetch import RelayReader, fetch_relay_info, is_transient_error, open_relay_reader
+from forenzo.core.directory.crawler.fetch import fetch_relay_info, fetch_relay_list_page, is_transient_error
 from forenzo.core.directory.crawler.scheduler import HostScheduler
 from forenzo.core.directory.model import (
     CrawlConfig,
@@ -37,6 +36,8 @@ from forenzo.core.directory.model import (
     RelayUrl,
     StopReason,
 )
+from forenzo.core.network.constants import TIMEOUT_REASON
+from forenzo.core.network.relay_reader import RelayReader, open_relay_reader
 from forenzo.core.shared.cancellation import CancelToken
 
 _log = logging.getLogger(__name__)
@@ -247,7 +248,7 @@ class _CrawlRun:
         attempt = 1
         await self._scheduler.wait_for_host_slot(url)
         while True:
-            page = await reader.fetch_relay_list_page(until, self._config.list_page_size, self._config.page_timeout_s)
+            page = await fetch_relay_list_page(reader, until, self._config.list_page_size, self._config.page_timeout_s)
             if page.error is None:
                 self._scheduler.record_host_success(url)
                 return page, attempt

@@ -15,4 +15,6 @@ LIGHT_THEME: Final = Theme(
     media_disc="#ffffff",
     text_dark="#000000",
     text_light="#ffffff",
+    log_error="#c62828",
+    log_warning="#b86e00",
 )

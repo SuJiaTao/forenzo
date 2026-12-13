@@ -24,7 +24,6 @@ HOST_LABEL_PATTERN: Final = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 EMBEDDED_SCHEME_PATTERN: Final = re.compile(r"(?:wss?|https?):|https?//", re.IGNORECASE)
 
 LIST_TAG_NAMES: Final = {ListKind.RELAY_LIST: "r", ListKind.DM_RELAY_LIST: "relay"}
-TIMEOUT_REASON: Final = "timeout"
 HOST_UNREACHABLE_REASON: Final = "host unreachable (timeout)"
 TRANSIENT_MARKERS: Final = ("rate-limited", "timeout", "timed out", "too many", "429", "502", "503", "504")
 NIP11_ACCEPT: Final = "application/nostr+json"

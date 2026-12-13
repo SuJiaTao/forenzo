@@ -8,13 +8,13 @@ from PySide6.QtWidgets import QMainWindow, QSplitter, QTabWidget
 from forenzo.core.directory.relay_directory import load_relay_directory
 from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.directory.usability import build_default_usability_rules
+from forenzo.core.logs.constants import DISPLAYED_LOGGER_NAMES
 from forenzo.core.users.index import UserIndex
 from forenzo.gui.directory.panel import DirectoryPanel
 from forenzo.gui.events.panel import EventPanel
 from forenzo.gui.host.constants import (
     EVENTS_TAB_TITLE,
     LOG_MAX_HEIGHT_FRACTION,
-    LOGGER_NAME,
     MAIN_SPLITTER_SIZES,
     RELAYS_TAB_TITLE,
     USERS_TAB_TITLE,
@@ -42,7 +42,8 @@ class DirectoryHostWindow(QMainWindow):
         tabs.addTab(self._users, USERS_TAB_TITLE)
         tabs.addTab(self._events, EVENTS_TAB_TITLE)
         self._log = LogPanel()
-        self._log.attach(logging.getLogger(LOGGER_NAME))
+        for name in DISPLAYED_LOGGER_NAMES:
+            self._log.attach(logging.getLogger(name))
         split = QSplitter(Qt.Orientation.Vertical)
         split.addWidget(tabs)
         split.addWidget(self._log)
@@ -61,5 +62,6 @@ class DirectoryHostWindow(QMainWindow):
         self._panel.shutdown_directory_panel()
         self._events.shutdown_event_panel()
         self._users.shutdown_user_panel()
-        self._log.detach(logging.getLogger(LOGGER_NAME))
+        for name in DISPLAYED_LOGGER_NAMES:
+            self._log.detach(logging.getLogger(name))
         super().closeEvent(event)

@@ -15,3 +15,5 @@ class Theme:
     media_disc: str
     text_dark: str
     text_light: str
+    log_error: str
+    log_warning: str
