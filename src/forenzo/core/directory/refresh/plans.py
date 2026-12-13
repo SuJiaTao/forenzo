@@ -29,7 +29,7 @@ class SeedPlan(RefreshPlan):
 @dataclass(frozen=True, slots=True)
 class DrainPlan(RefreshPlan):
     rules: UsabilityRules
-    limit: int | None
+    limit: int
 
     @property
     @override
@@ -49,7 +49,7 @@ class HealthPlan(RefreshPlan):
     other_recheck_s: int
     unusable_recheck_s: int
     rules: UsabilityRules
-    limit: int | None
+    limit: int
 
     @property
     @override

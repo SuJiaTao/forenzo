@@ -1,9 +1,7 @@
 import logging
 import time
-from concurrent.futures import Future
 from contextlib import aclosing
 from dataclasses import replace
-from functools import partial
 from pathlib import Path
 
 from forenzo.core.directory.crawler.crawl import build_default_config, crawl_relays
@@ -11,20 +9,15 @@ from forenzo.core.directory.crawler.url import normalize_relay_url
 from forenzo.core.directory.model import CrawlConfig, RelayRecord, RelayUrl
 from forenzo.core.directory.records import apply_crawl_event_to_records
 from forenzo.core.directory.refresh.constants import (
-    BATCH_SIZE,
     BOOTSTRAP_SEEDS,
-    FLUSH_INTERVAL_S,
     PERCENT,
 )
 from forenzo.core.directory.refresh.goals import build_refresh_stop_predicate
 from forenzo.core.directory.refresh.model import RefreshConfig, RefreshPlan, RefreshSettings, RefreshUpdate, RefreshUpdateCallback
 from forenzo.core.directory.refresh.plans import DrainPlan, FrontierPlan, HealthPlan, SeedPlan
-from forenzo.core.directory.store.lease import acquire_relay_store_write_lease
-from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.directory.store.relay_store import open_relay_store
-from forenzo.core.directory.store.writer import RelayRecordWriter, open_relay_record_writer
+from forenzo.core.directory.store.writer import RelayRecordWriter
 from forenzo.core.directory.usability import build_default_usability_rules
-from forenzo.core.network.host import submit_network_work
 from forenzo.core.shared.cancellation import CancelToken
 
 _log = logging.getLogger(__name__)
@@ -36,11 +29,11 @@ def build_seed_refresh_config(settings: RefreshSettings) -> RefreshConfig:
     return _build_refresh_config(plan, _build_timed_crawl_config(settings), settings.seed_new_relay_goal)
 
 
-def build_drain_refresh_config(settings: RefreshSettings, limit: int | None = None) -> RefreshConfig:
+def build_drain_refresh_config(settings: RefreshSettings, limit: int) -> RefreshConfig:
     return _build_refresh_config(DrainPlan(rules=build_default_usability_rules(), limit=limit), _build_check_only_crawl_config(settings), None)
 
 
-def build_health_refresh_config(settings: RefreshSettings, limit: int | None = None) -> RefreshConfig:
+def build_health_refresh_config(settings: RefreshSettings, limit: int) -> RefreshConfig:
     plan = HealthPlan(
         core_depth=settings.core_depth,
         core_recheck_s=settings.core_recheck_s,
@@ -72,27 +65,7 @@ def _build_check_only_crawl_config(settings: RefreshSettings) -> CrawlConfig:
 
 
 def _build_refresh_config(plan: RefreshPlan, crawl: CrawlConfig, new_relay_goal: int | None) -> RefreshConfig:
-    return RefreshConfig(
-        plan=plan,
-        crawl=crawl,
-        new_relay_goal=new_relay_goal,
-        ok_relay_goal=None,
-        time_budget_s=None,
-        batch_size=BATCH_SIZE,
-        flush_interval_s=FLUSH_INTERVAL_S,
-        database_path=resolve_directory_database_path(),
-    )
-
-
-def start_relay_directory_refresh(config: RefreshConfig, on_refresh_update: RefreshUpdateCallback, token: CancelToken) -> Future[None]:
-    return submit_network_work(partial(refresh_relay_directory, config, on_refresh_update, token), token)
-
-
-async def refresh_relay_directory(config: RefreshConfig, on_refresh_update: RefreshUpdateCallback, token: CancelToken) -> None:
-    with acquire_relay_store_write_lease(config.database_path):
-        records = load_relay_records(config.database_path)
-        with open_relay_record_writer(config.database_path, config.batch_size, config.flush_interval_s) as writer:
-            await run_refresh_batch(config, records, writer, on_refresh_update, token)
+    return RefreshConfig(plan=plan, crawl=crawl, new_relay_goal=new_relay_goal)
 
 
 async def run_refresh_batch(

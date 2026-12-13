@@ -1,6 +1,6 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from enum import Enum, auto
 from typing import Protocol
 
 from forenzo.core.directory.crawler.constants import CONNECT_TIMEOUT_S, NIP11_TIMEOUT_S, PAGE_TIMEOUT_S
@@ -58,11 +58,6 @@ class RefreshConfig:
     plan: RefreshPlan
     crawl: CrawlConfig
     new_relay_goal: int | None
-    ok_relay_goal: int | None
-    time_budget_s: float | None
-    batch_size: int
-    flush_interval_s: float
-    database_path: Path
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,3 +67,29 @@ class RefreshUpdate:
 
 
 type RefreshUpdateCallback = Callable[[RefreshUpdate], None]
+
+
+class GrowthState(Enum):
+    FILL = auto()
+    GROW = auto()
+    HOLD = auto()
+
+
+class ServiceActivity(Enum):
+    HEALTH = auto()
+    DRAIN = auto()
+    SEED = auto()
+    EXPLORE = auto()
+    IDLE = auto()
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceStatus:
+    state: GrowthState
+    activity: ServiceActivity
+    available: int
+    pending: int
+    known: int
+
+
+type ServiceStatusCallback = Callable[[ServiceStatus], None]

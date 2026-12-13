@@ -3,11 +3,10 @@ from concurrent.futures import Future
 from functools import partial
 
 from PySide6.QtCore import QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QListView, QMessageBox, QScrollArea, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QListView, QMessageBox, QScrollArea, QSplitter, QVBoxLayout, QWidget
 
 from forenzo.core.directory.model import NodeFetched, NodeStarted, RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
-from forenzo.core.directory.refresh.model import RefreshUpdate
-from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
+from forenzo.core.directory.refresh.model import RefreshUpdate, ServiceStatus
 from forenzo.core.directory.refresh.service import start_relay_service
 from forenzo.core.directory.refresh.settings import load_refresh_settings, save_refresh_settings
 from forenzo.core.directory.relay_directory import RelayDirectory, clear_pending_relay_directory, clear_relay_directory
@@ -16,7 +15,6 @@ from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.settings.store import resolve_settings_database_path
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.directory.constants import (
-    AUTO_MODE_TEXT,
     CLEAR_ALL_BUTTON_TEXT,
     CLEAR_DIALOG_TEXT,
     CLEAR_DIALOG_TITLE,
@@ -24,11 +22,16 @@ from forenzo.gui.directory.constants import (
     FILTER_BOX_WIDTH,
     FILTER_PLACEHOLDER_TEXT,
     FORCE_STOP_BUTTON_TEXT,
+    GROWTH_STATE_TITLES,
+    PAUSE_BUTTON_TEXT,
+    PAUSED_STATUS_TEXT,
+    PAUSING_STATUS_TEXT,
     QUEUED_BUTTON_FORMAT,
-    REFRESH_CONFIG_BUILDERS,
+    RESUME_BUTTON_TEXT,
+    SERVICE_ACTIVITY_TITLES,
+    SERVICE_STATUS_FORMAT,
     SETTINGS_BUTTON_TEXT,
-    START_BUTTON_TEXT,
-    STOP_BUTTON_TEXT,
+    STARTING_STATUS_TEXT,
     UPDATE_FLUSH_INTERVAL_MS,
 )
 from forenzo.gui.directory.model import ClearScope
@@ -39,7 +42,6 @@ from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
 from forenzo.gui.directory.settings_dialog import RefreshSettingsDialog
 from forenzo.gui.theme.constants import HEADER_HEIGHT, LAYOUT_GAP
-from forenzo.gui.ui.flat_combo_box import FlatComboBox
 from forenzo.gui.ui.header_button import HeaderButton
 
 _log = logging.getLogger(__name__)
@@ -47,6 +49,7 @@ _log = logging.getLogger(__name__)
 
 class _RefreshBridge(QObject):
     updated = Signal(object)
+    status = Signal(object)
     finished = Signal(object)
 
 
@@ -55,7 +58,8 @@ class DirectoryPanel(QWidget):
         super().__init__()
         self._directory = directory
         self._token = CancelToken()
-        self._refresh_running = False
+        self._service_running = False
+        self._paused = False
         self._queued_clear: ClearScope | None = None
         self._pending_records: dict[RelayUrl, RelayRecord] = {}
         self._flush_timer = QTimer(self)
@@ -64,19 +68,11 @@ class DirectoryPanel(QWidget):
         self._flush_timer.timeout.connect(self._flush_relay_records)
         self._bridge = _RefreshBridge(self)
         self._bridge.updated.connect(self._apply_refresh_update)
-        self._bridge.finished.connect(self._finish_relay_directory_refresh)
+        self._bridge.status.connect(self._show_service_status)
+        self._bridge.finished.connect(self._finish_relay_service)
 
-        self._plan_box = FlatComboBox()
-        self._plan_box.addItems([AUTO_MODE_TEXT, *REFRESH_CONFIG_BUILDERS])
-        self._plan_box.setFixedHeight(HEADER_HEIGHT)
-        popup = self._plan_box.view().window()
-        popup.setWindowFlags(popup.windowFlags() | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
-        popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self._start_button = HeaderButton(START_BUTTON_TEXT)
-        self._start_button.clicked.connect(self._start_relay_directory_refresh)
-        self._stop_button = HeaderButton(STOP_BUTTON_TEXT)
-        self._stop_button.setEnabled(False)
-        self._stop_button.clicked.connect(self._stop_relay_directory_refresh)
+        self._pause_button = HeaderButton(PAUSE_BUTTON_TEXT)
+        self._pause_button.clicked.connect(self._toggle_relay_service_pause)
         self._settings_button = HeaderButton(SETTINGS_BUTTON_TEXT)
         self._settings_button.clicked.connect(self._edit_refresh_settings)
         self._clear_pending_button = HeaderButton(CLEAR_PENDING_BUTTON_TEXT)
@@ -87,14 +83,14 @@ class DirectoryPanel(QWidget):
         self._filter_box.setPlaceholderText(FILTER_PLACEHOLDER_TEXT)
         self._filter_box.setClearButtonEnabled(True)
         self._filter_box.setFixedSize(FILTER_BOX_WIDTH, HEADER_HEIGHT)
+        self._status_label = QLabel(STARTING_STATUS_TEXT)
         header = QHBoxLayout()
         header.setSpacing(LAYOUT_GAP)
-        header.addWidget(self._plan_box)
-        header.addWidget(self._start_button)
-        header.addWidget(self._stop_button)
+        header.addWidget(self._pause_button)
         header.addWidget(self._settings_button)
         header.addWidget(self._clear_pending_button)
         header.addWidget(self._clear_all_button)
+        header.addWidget(self._status_label)
         header.addStretch(1)
         header.addWidget(self._filter_box)
 
@@ -136,51 +132,60 @@ class DirectoryPanel(QWidget):
         layout.setSpacing(LAYOUT_GAP)
         layout.addLayout(header)
         layout.addWidget(split, 1)
+        self._start_relay_service()
 
     def shutdown_directory_panel(self) -> None:
+        self._paused = True
         self._token.request_hard_cancel()
 
-    def _start_relay_directory_refresh(self) -> None:
-        self._set_refresh_controls(running=True)
+    def _start_relay_service(self) -> None:
+        self._set_service_controls(running=True)
         self._token = CancelToken()
-        mode = self._plan_box.currentText()
-        if mode == AUTO_MODE_TEXT:
-            future = start_relay_service(self._bridge.updated.emit, self._token)
-        else:
-            config = REFRESH_CONFIG_BUILDERS[mode](load_refresh_settings(resolve_settings_database_path()))
-            future = start_relay_directory_refresh(config, self._bridge.updated.emit, self._token)
+        future = start_relay_service(self._bridge.updated.emit, self._bridge.status.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)
 
-    def _stop_relay_directory_refresh(self) -> None:
+    def _toggle_relay_service_pause(self) -> None:
+        if not self._service_running:
+            self._paused = False
+            self._start_relay_service()
+            return
+        self._paused = True
+        self._stop_relay_service()
+
+    def _stop_relay_service(self) -> None:
         if self._token.is_soft_cancel_requested:
             self._token.request_hard_cancel()
             return
         self._token.request_soft_cancel()
-        self._stop_button.setText(FORCE_STOP_BUTTON_TEXT)
+        self._pause_button.setText(FORCE_STOP_BUTTON_TEXT)
+        self._status_label.setText(PAUSING_STATUS_TEXT)
 
-    def _finish_relay_directory_refresh(self, future: Future[None]) -> None:
+    def _finish_relay_service(self, future: Future[None]) -> None:
         self._flush_timer.stop()
         self._flush_relay_records()
         self._model.clear_relay_processing()
         self._sweep_timer.stop()
         if (error := future.exception()) is not None:
-            _log.error("refresh failed", exc_info=error)
-        self._set_refresh_controls(running=False)
+            _log.error("relay service failed", exc_info=error)
+            self._paused = True
+        self._set_service_controls(running=False)
         if (scope := self._queued_clear) is not None:
             self._queued_clear = None
             self._run_relay_directory_clear(scope)
         self._show_clear_buttons()
+        if not self._paused:
+            self._start_relay_service()
 
     def _request_relay_directory_clear(self, scope: ClearScope) -> None:
         if scope is ClearScope.ALL and QMessageBox.question(self, CLEAR_DIALOG_TITLE, CLEAR_DIALOG_TEXT) != QMessageBox.StandardButton.Yes:
             return
-        if not self._refresh_running:
+        if not self._service_running:
             self._run_relay_directory_clear(scope)
             return
         self._queued_clear = ClearScope.ALL if ClearScope.ALL in (scope, self._queued_clear) else scope
-        _log.info("%s queued until the refresh stops", self._queued_clear.value)
+        _log.info("%s queued until the relay service stops", self._queued_clear.value)
         if not self._token.is_soft_cancel_requested:
-            self._stop_relay_directory_refresh()
+            self._stop_relay_service()
         self._show_clear_buttons()
 
     def _run_relay_directory_clear(self, scope: ClearScope) -> None:
@@ -211,12 +216,23 @@ class DirectoryPanel(QWidget):
         if dialog.exec():
             save_refresh_settings(path, dialog.read_refresh_settings())
 
-    def _set_refresh_controls(self, *, running: bool) -> None:
-        self._refresh_running = running
-        self._plan_box.setEnabled(not running)
-        self._start_button.setEnabled(not running)
-        self._stop_button.setEnabled(running)
-        self._stop_button.setText(STOP_BUTTON_TEXT)
+    def _set_service_controls(self, *, running: bool) -> None:
+        self._service_running = running
+        self._pause_button.setText(PAUSE_BUTTON_TEXT if running else RESUME_BUTTON_TEXT)
+        self._status_label.setText(STARTING_STATUS_TEXT if running else PAUSED_STATUS_TEXT)
+
+    def _show_service_status(self, status: ServiceStatus) -> None:
+        if self._token.is_soft_cancel_requested:
+            return
+        self._status_label.setText(
+            SERVICE_STATUS_FORMAT.format(
+                state=GROWTH_STATE_TITLES[status.state],
+                activity=SERVICE_ACTIVITY_TITLES[status.activity],
+                available=status.available,
+                pending=status.pending,
+                known=status.known,
+            )
+        )
 
     def _apply_refresh_update(self, update: RefreshUpdate) -> None:
         if update.record is not None:

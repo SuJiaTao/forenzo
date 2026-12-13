@@ -1,17 +1,24 @@
 from typing import Final
 
 from forenzo.core.directory.model import RelayVerdict
-from forenzo.core.directory.refresh.refresh import (
-    build_drain_refresh_config,
-    build_explore_refresh_config,
-    build_health_refresh_config,
-    build_seed_refresh_config,
-)
+from forenzo.core.directory.refresh.model import GrowthState, ServiceActivity
 from forenzo.gui.directory.model import SettingField
 
-START_BUTTON_TEXT: Final = "Start"
-STOP_BUTTON_TEXT: Final = "Stop"
+PAUSE_BUTTON_TEXT: Final = "Pause"
+RESUME_BUTTON_TEXT: Final = "Resume"
 FORCE_STOP_BUTTON_TEXT: Final = "Force stop"
+STARTING_STATUS_TEXT: Final = "Starting…"
+PAUSING_STATUS_TEXT: Final = "Pausing…"
+PAUSED_STATUS_TEXT: Final = "Paused"
+SERVICE_STATUS_FORMAT: Final = "{state} · {activity} · {available} available · {pending} pending · {known} known"
+GROWTH_STATE_TITLES: Final = {GrowthState.FILL: "Fill", GrowthState.GROW: "Grow", GrowthState.HOLD: "Hold"}
+SERVICE_ACTIVITY_TITLES: Final = {
+    ServiceActivity.HEALTH: "Health checks",
+    ServiceActivity.DRAIN: "Draining",
+    ServiceActivity.SEED: "Seeding",
+    ServiceActivity.EXPLORE: "Exploring",
+    ServiceActivity.IDLE: "Idle",
+}
 CLEAR_PENDING_BUTTON_TEXT: Final = "Clear pending"
 CLEAR_ALL_BUTTON_TEXT: Final = "Clear all…"
 QUEUED_BUTTON_FORMAT: Final = "{text} (queued)"
@@ -67,12 +74,5 @@ SETTINGS_CARDS: Final = (
 FILTER_PLACEHOLDER_TEXT: Final = "Filter"
 FILTER_BOX_WIDTH: Final = 300
 UPDATE_FLUSH_INTERVAL_MS: Final = 100
-AUTO_MODE_TEXT: Final = "Auto"
-REFRESH_CONFIG_BUILDERS: Final = {
-    "Seed": build_seed_refresh_config,
-    "Explore": build_explore_refresh_config,
-    "Drain": build_drain_refresh_config,
-    "Refresh": build_health_refresh_config,
-}
 VERDICT_TITLES: Final = {RelayVerdict.PENDING: "Pending", RelayVerdict.AVAILABLE: "Available", RelayVerdict.UNUSABLE: "Unusable"}
 OLDEST_FIRST_VERDICTS: Final = frozenset({RelayVerdict.PENDING})

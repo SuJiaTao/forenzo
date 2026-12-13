@@ -91,6 +91,7 @@ class RefreshSettingsDialog(QDialog):
         for row, setting in enumerate(setting_fields, start=1):
             layout.addWidget(QLabel(setting.label), row, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             layout.addWidget(self._build_setting_spin_box(setting), row, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        layout.setRowStretch(len(setting_fields) + 1, 1)
         return card
 
     def _build_setting_spin_box(self, setting: SettingField) -> QSpinBox | QDoubleSpinBox:
