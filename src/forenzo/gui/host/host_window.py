@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QMainWindow, QSplitter, QTabWidget
 from forenzo.core.directory.relay_directory import load_relay_directory
 from forenzo.core.directory.store.paths import resolve_directory_database_path
 from forenzo.core.directory.usability import build_default_usability_rules
+from forenzo.core.users.index import UserIndex
 from forenzo.gui.directory.panel import DirectoryPanel
 from forenzo.gui.events.panel import EventPanel
 from forenzo.gui.host.constants import (
@@ -35,7 +36,7 @@ class DirectoryHostWindow(QMainWindow):
         directory = load_relay_directory(resolve_directory_database_path(), build_default_usability_rules())
         self._panel = DirectoryPanel(directory)
         self._events = EventPanel(directory)
-        self._users = UserPanel(directory)
+        self._users = UserPanel(directory, UserIndex())
         tabs = QTabWidget()
         tabs.addTab(self._panel, RELAYS_TAB_TITLE)
         tabs.addTab(self._users, USERS_TAB_TITLE)

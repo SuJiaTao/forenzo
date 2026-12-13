@@ -38,3 +38,4 @@ CONTENT_ICON_NAME: Final = "file-earmark-text"
 JSON_ICON_NAME: Final = "file-earmark-code"
 JSON_TOGGLE_SIZE: Final = 22
 SWITCH_ICON_SIZE: Final = 14
+NAME_COLOR_STYLE: Final = "color: {color};"

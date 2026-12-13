@@ -31,11 +31,11 @@ class _SamplerBridge(QObject):
 
 
 class UserPanel(QWidget):
-    def __init__(self, directory: RelayDirectory) -> None:
+    def __init__(self, directory: RelayDirectory, index: UserIndex) -> None:
         super().__init__()
         self._directory = directory
         self._token = CancelToken()
-        self._index = UserIndex()
+        self._index = index
         self._cards: dict[str, UserCard] = {}
         self._media_fetcher = MediaFetcher(self)
         self._bridge = _SamplerBridge(self)
