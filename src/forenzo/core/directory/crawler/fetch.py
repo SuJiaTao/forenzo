@@ -1,13 +1,14 @@
 import asyncio
 import http.client
-import urllib.request
 
 import nostr_sdk as ns
 
-from forenzo.core.directory.crawler.constants import LIST_TAG_NAMES, NIP11_ACCEPT, NIP11_MAX_BYTES, TRANSIENT_MARKERS
+from forenzo.core.directory.crawler.constants import LIST_TAG_NAMES, NIP11_HEADERS, NIP11_MAX_BYTES, NIP11_MAX_REDIRECTS, TRANSIENT_MARKERS
 from forenzo.core.directory.crawler.url import normalize_relay_url
 from forenzo.core.directory.model import ListKind, ListPage, RejectReason, RelayInfo, RelayList, RelayUrl
 from forenzo.core.directory.rejection import classify_relay_rejection
+from forenzo.core.network.http import RefusedFetchError, fetch_http_body, is_fetchable_http_url
+from forenzo.core.network.model import HttpFetchLimits
 from forenzo.core.network.relay_reader import RelayReader
 
 
@@ -52,12 +53,11 @@ def _parse_relay_list(event: ns.Event) -> RelayList | None:
 
 
 def _request_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:
-    request = urllib.request.Request(url.replace("ws", "http", 1), headers={"Accept": NIP11_ACCEPT})  # noqa: S310
+    limits = HttpFetchLimits(NIP11_MAX_BYTES, NIP11_MAX_REDIRECTS, timeout_s, timeout_s)
     try:
-        with urllib.request.urlopen(request, timeout=timeout_s) as response:  # noqa: S310
-            raw_json = response.read(NIP11_MAX_BYTES).decode()
+        raw_json = fetch_http_body(url.replace("ws", "http", 1), NIP11_HEADERS, limits, is_fetchable_http_url).decode()
         document = ns.RelayInformationDocument.from_json(raw_json)
-    except (OSError, ValueError, http.client.HTTPException, ns.NostrSdkError.Generic):
+    except (OSError, ValueError, http.client.HTTPException, RefusedFetchError, ns.NostrSdkError.Generic):
         return None
     limitation = document.limitation()
     return RelayInfo(

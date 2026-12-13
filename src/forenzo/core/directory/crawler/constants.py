@@ -2,6 +2,7 @@ import re
 from typing import Final
 
 from forenzo.core.directory.model import ListKind
+from forenzo.core.network.constants import SDK_USER_AGENT
 
 NODE_CAP: Final = 2**14
 LIST_PAGE_SIZE: Final = 100
@@ -28,3 +29,5 @@ HOST_UNREACHABLE_REASON: Final = "host unreachable (timeout)"
 TRANSIENT_MARKERS: Final = ("rate-limited", "timeout", "timed out", "too many", "429", "502", "503", "504")
 NIP11_ACCEPT: Final = "application/nostr+json"
 NIP11_MAX_BYTES: Final = 65536
+NIP11_MAX_REDIRECTS: Final = 3
+NIP11_HEADERS: Final = {"Accept": NIP11_ACCEPT, "User-Agent": SDK_USER_AGENT}
