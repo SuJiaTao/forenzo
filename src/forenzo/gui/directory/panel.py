@@ -1,11 +1,10 @@
 import logging
 from concurrent.futures import Future
 
-from PySide6.QtCore import QObject, QSortFilterProxyModel, Qt, QTimer, Signal
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListView, QMessageBox, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QObject, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListView, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget
 
-from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
+from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
 from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
 from forenzo.core.directory.relay_directory import RelayDirectory, clear_relay_directory
@@ -16,17 +15,16 @@ from forenzo.gui.directory.constants import (
     CLEAR_BUTTON_TEXT,
     CLEAR_DIALOG_TEXT,
     CLEAR_DIALOG_TITLE,
-    COLUMN_TITLES,
     FILTER_BOX_WIDTH,
     FILTER_PLACEHOLDER_TEXT,
     FORCE_STOP_BUTTON_TEXT,
-    OLDEST_FIRST_VERDICTS,
     REFRESH_CONFIG_BUILDERS,
     START_BUTTON_TEXT,
     STOP_BUTTON_TEXT,
     UPDATE_FLUSH_INTERVAL_MS,
-    VERDICT_COLORS,
 )
+from forenzo.gui.directory.relay_list.constants import RELAY_ICON_SIZE, RELAY_ITEM_SPACING
+from forenzo.gui.directory.relay_list.delegate import RelayItemDelegate
 from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
 from forenzo.gui.shared.constants import HEADER_HEIGHT, LAYOUT_GAP, START_BUTTON_WIDTH
@@ -83,37 +81,35 @@ class DirectoryPanel(QWidget):
         header.addStretch(1)
         header.addWidget(self._filter_box)
 
-        self._models = {
-            verdict: RelayListModel(
-                self._directory.select_relay_records_by_verdict(verdict),
-                QColor(VERDICT_COLORS[verdict]),
-                self,
-                newest_first=verdict not in OLDEST_FIRST_VERDICTS,
-            )
-            for verdict in RelayVerdict
-        }
-        columns = QWidget()
-        columns_layout = QHBoxLayout(columns)
-        columns_layout.setContentsMargins(0, 0, 0, 0)
-        columns_layout.setSpacing(LAYOUT_GAP)
-        for verdict, model in self._models.items():
-            proxy = QSortFilterProxyModel(self)
-            proxy.setSourceModel(model)
-            proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-            self._filter_box.textChanged.connect(proxy.setFilterFixedString)
-            view = QListView()
-            view.setUniformItemSizes(True)
-            view.setModel(proxy)
-            column = QVBoxLayout()
-            column.addWidget(RelayListTitle(COLUMN_TITLES[verdict], model))
-            column.addWidget(view, 1)
-            columns_layout.addLayout(column, 1)
+        self._model = RelayListModel(self._directory, self.devicePixelRatioF(), self)
+        proxy = QSortFilterProxyModel(self)
+        proxy.setSourceModel(self._model)
+        proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self._filter_box.textChanged.connect(proxy.setFilterFixedString)
+        view = QListView()
+        view.setUniformItemSizes(True)
+        view.setSpacing(RELAY_ITEM_SPACING)
+        view.setIconSize(QSize(RELAY_ICON_SIZE, RELAY_ICON_SIZE))
+        view.setItemDelegate(RelayItemDelegate(view))
+        view.setModel(proxy)
+        relay_list = QWidget()
+        list_layout = QVBoxLayout(relay_list)
+        list_layout.setContentsMargins(0, 0, 0, 0)
+        list_layout.setSpacing(LAYOUT_GAP)
+        list_layout.addWidget(RelayListTitle(self._model))
+        list_layout.addWidget(view, 1)
+        split = QSplitter(Qt.Orientation.Horizontal)
+        split.setHandleWidth(LAYOUT_GAP)
+        split.addWidget(relay_list)
+        split.addWidget(QWidget())
+        split.setStretchFactor(0, 0)
+        split.setStretchFactor(1, 1)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP)
         layout.setSpacing(LAYOUT_GAP)
         layout.addLayout(header)
-        layout.addWidget(columns, 1)
+        layout.addWidget(split, 1)
 
     def shutdown_directory_panel(self) -> None:
         self._token.request_hard_cancel()
@@ -147,8 +143,7 @@ class DirectoryPanel(QWidget):
         except RelayStoreBusyError:
             _log.warning("relay directory is busy, stop the refresh first")
             return
-        for model in self._models.values():
-            model.reload_relay_urls()
+        self._model.reload_relay_urls()
 
     def _set_refresh_controls(self, *, running: bool) -> None:
         self._plan_box.setEnabled(not running)
@@ -171,8 +166,8 @@ class DirectoryPanel(QWidget):
 
     def _show_relay_verdict_change(self, change: RelayVerdictChange) -> None:
         if change.previous is change.current:
-            self._models[change.current].refresh_relay_url(change.record.url)
+            self._model.refresh_relay_url(change.current, change.record.url)
             return
         if change.previous is not None:
-            self._models[change.previous].remove_relay_url(change.record.url)
-        self._models[change.current].insert_relay_url(change.record.url)
+            self._model.remove_relay_url(change.previous, change.record.url)
+        self._model.insert_relay_url(change.current, change.record.url)

@@ -13,6 +13,6 @@ FILTER_PLACEHOLDER_TEXT: Final = "Filter"
 FILTER_BOX_WIDTH: Final = 300
 UPDATE_FLUSH_INTERVAL_MS: Final = 100
 REFRESH_CONFIG_BUILDERS: Final = {"Seed": build_seed_refresh_config, "Drain": build_drain_refresh_config, "Refresh": build_stale_refresh_config}
-COLUMN_TITLES: Final = {RelayVerdict.PENDING: "Pending", RelayVerdict.AVAILABLE: "Available", RelayVerdict.UNUSABLE: "Unusable"}
+VERDICT_TITLES: Final = {RelayVerdict.PENDING: "Pending", RelayVerdict.AVAILABLE: "Available", RelayVerdict.UNUSABLE: "Unusable"}
 VERDICT_COLORS: Final = {RelayVerdict.PENDING: "#d5d8dc", RelayVerdict.AVAILABLE: "#b4e3bd", RelayVerdict.UNUSABLE: "#f4b4b4"}
 OLDEST_FIRST_VERDICTS: Final = frozenset({RelayVerdict.PENDING})

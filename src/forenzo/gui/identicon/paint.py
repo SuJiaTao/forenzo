@@ -1,7 +1,7 @@
 from functools import lru_cache
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPolygonF
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygonF
 
 from forenzo.core.identicon.model import FilledPolygon, HsvColor, IdenticonDrawing
 from forenzo.core.identicon.style import IdenticonStyle
@@ -11,6 +11,21 @@ from forenzo.gui.identicon.constants import IDENTICON_BACKGROUND, IDENTICON_CACH
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)
 def render_identicon_image(style: IdenticonStyle, seed: bytes, size: int, radius: float, pixel_ratio: float) -> QImage:
     return paint_identicon_drawing(style.derive_identicon_drawing(seed), size, radius, pixel_ratio)
+
+
+@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
+def render_outlined_identicon_image(
+    style: IdenticonStyle, seed: bytes, size: int, radius: float, pixel_ratio: float, outline: tuple[str, int]
+) -> QImage:
+    image = render_identicon_image(style, seed, size, radius, pixel_ratio).copy()
+    color, width = outline
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QPen(QColor(color), width))
+    inset = width / 2
+    painter.drawRoundedRect(QRectF(inset, inset, size - width, size - width), radius - inset, radius - inset)
+    painter.end()
+    return image
 
 
 def paint_identicon_drawing(drawing: IdenticonDrawing, size: int, radius: float, pixel_ratio: float) -> QImage:
