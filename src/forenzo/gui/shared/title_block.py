@@ -7,10 +7,14 @@ from forenzo.gui.shared.constants import LAYOUT_GAP, NAME_COLOR_STYLE
 
 
 class TitleBlock(QWidget):
-    def __init__(self) -> None:
+    def __init__(self, *, bold_name: bool = False) -> None:
         super().__init__()
         self._name_label = QLabel()
         self._meta_label = QLabel()
+        if bold_name:
+            font = self._name_label.font()
+            font.setBold(True)
+            self._name_label.setFont(font)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, LAYOUT_GAP)
         layout.setSpacing(0)

@@ -1,14 +1,14 @@
 from typing import Final, override
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, QPersistentModelIndex, Qt
-from PySide6.QtGui import QColor
 
 from forenzo.core.directory.model import RelayUrl, RelayVerdict
 from forenzo.core.directory.relay_directory import RelayDirectory
+from forenzo.core.directory.summary import read_relay_name
 from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
-from forenzo.gui.directory.constants import OLDEST_FIRST_VERDICTS, VERDICT_COLORS
-from forenzo.gui.directory.relay_list.constants import RELAY_ICON_SIZE
-from forenzo.gui.directory.relay_list.format import format_relay_label, format_relay_tooltip
+from forenzo.gui.directory.constants import OLDEST_FIRST_VERDICTS
+from forenzo.gui.directory.relay_list.constants import FILTER_TEXT_SEPARATOR, RELAY_FILTER_ROLE, RELAY_ICON_SIZE
+from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.identicon.paint import render_outlined_identicon_image
 from forenzo.gui.shared.constants import CARD_BORDER_COLOR, CARD_BORDER_RADIUS, CARD_BORDER_WIDTH
 
@@ -20,7 +20,6 @@ class RelayListModel(QAbstractListModel):
         super().__init__(parent)
         self._directory = directory
         self._pixel_ratio = pixel_ratio
-        self._colors = {verdict: QColor(color) for verdict, color in VERDICT_COLORS.items()}
         self._urls = self._order_relay_urls()
 
     @override
@@ -31,13 +30,15 @@ class RelayListModel(QAbstractListModel):
     def data(self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> object:
         if not index.isValid():
             return None
-        verdict, url = self._locate_relay_row(index.row())
+        verdict, url = self.locate_relay_row(index.row())
         record = self._directory.select_relay_records_by_verdict(verdict).get(url)
         if record is None:
             return None
+        if role == RELAY_FILTER_ROLE:
+            return FILTER_TEXT_SEPARATOR.join(filter(None, (read_relay_name(record), format_relay_label(record.url))))
         match role:
             case Qt.ItemDataRole.DisplayRole:
-                return format_relay_label(record.url)
+                return read_relay_name(record) or format_relay_label(record.url)
             case Qt.ItemDataRole.DecorationRole:
                 return render_outlined_identicon_image(
                     LATTICE_IDENTICON_STYLE,
@@ -47,10 +48,6 @@ class RelayListModel(QAbstractListModel):
                     self._pixel_ratio,
                     (CARD_BORDER_COLOR, CARD_BORDER_WIDTH),
                 )
-            case Qt.ItemDataRole.ToolTipRole:
-                return format_relay_tooltip(record)
-            case Qt.ItemDataRole.BackgroundRole:
-                return self._colors[verdict]
             case _:
                 return None
 
@@ -95,7 +92,7 @@ class RelayListModel(QAbstractListModel):
             offset += len(urls)
         return offset
 
-    def _locate_relay_row(self, row: int) -> tuple[RelayVerdict, RelayUrl]:
+    def locate_relay_row(self, row: int) -> tuple[RelayVerdict, RelayUrl]:
         for verdict, urls in self._urls.items():
             if row < len(urls):
                 return verdict, urls[row]

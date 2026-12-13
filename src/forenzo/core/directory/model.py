@@ -183,3 +183,12 @@ class ListFetch:
 
 
 type CrawlFn = Callable[[CrawlConfig], AsyncIterator[CrawlEvent]]
+
+
+@dataclass(frozen=True, slots=True)
+class RelaySummary:
+    name: str | None
+    check_rows: tuple[tuple[str, str], ...]
+    info_rows: tuple[tuple[str, str], ...]
+    nip_rows: tuple[tuple[str, str], ...]
+    origin_rows: tuple[tuple[str, str], ...]

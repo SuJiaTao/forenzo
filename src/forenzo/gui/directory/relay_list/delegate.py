@@ -1,7 +1,7 @@
 from typing import override
 
 from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen
+from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from forenzo.gui.directory.relay_list.constants import RELAY_ICON_SIZE, RELAY_ITEM_PADDING
@@ -22,7 +22,7 @@ class RelayItemDelegate(QStyledItemDelegate):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QPen(QColor(_pick_outline_color(option.state)), CARD_BORDER_WIDTH))
-        painter.setBrush(QBrush(index.data(Qt.ItemDataRole.BackgroundRole)))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         half = CARD_BORDER_WIDTH / 2
         painter.drawRoundedRect(QRectF(rect).adjusted(half, half, -half, -half), CARD_BORDER_RADIUS, CARD_BORDER_RADIUS)
         icon = index.data(Qt.ItemDataRole.DecorationRole)

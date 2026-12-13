@@ -17,3 +17,7 @@ UNUSABLE_TRAITS: Final = frozenset(
 )
 AUTH_TRAITS: Final = frozenset({RelayTrait.AUTH_REQUIRED, RelayTrait.AUTH_CHALLENGED})
 KNOWN_INDEXER_URLS: Final = frozenset({"wss://purplepag.es", "wss://user.kindpag.es", "wss://relay.nos.social", "wss://indexer.coracle.social"})
+RELAY_NAME_MAX_LENGTH: Final = 64
+SUMMARY_TIME_FORMAT: Final = "%Y-%m-%d %H:%M"
+SUMMARY_LIST_SEPARATOR: Final = ", "
+SEED_ORIGIN_TEXT: Final = "seed"

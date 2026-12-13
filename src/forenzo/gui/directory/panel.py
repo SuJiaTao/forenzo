@@ -1,10 +1,10 @@
 import logging
 from concurrent.futures import Future
 
-from PySide6.QtCore import QObject, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QListView, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtCore import QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QListView, QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget
 
-from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdictChange
+from forenzo.core.directory.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
 from forenzo.core.directory.refresh.model import RefreshUpdate
 from forenzo.core.directory.refresh.refresh import start_relay_directory_refresh
 from forenzo.core.directory.relay_directory import RelayDirectory, clear_relay_directory
@@ -23,7 +23,8 @@ from forenzo.gui.directory.constants import (
     STOP_BUTTON_TEXT,
     UPDATE_FLUSH_INTERVAL_MS,
 )
-from forenzo.gui.directory.relay_list.constants import RELAY_ICON_SIZE, RELAY_ITEM_SPACING
+from forenzo.gui.directory.relay_card import RelayCard
+from forenzo.gui.directory.relay_list.constants import RELAY_FILTER_ROLE, RELAY_ICON_SIZE, RELAY_ITEM_SPACING
 from forenzo.gui.directory.relay_list.delegate import RelayItemDelegate
 from forenzo.gui.directory.relay_list.model import RelayListModel
 from forenzo.gui.directory.relay_list.title import RelayListTitle
@@ -82,16 +83,22 @@ class DirectoryPanel(QWidget):
         header.addWidget(self._filter_box)
 
         self._model = RelayListModel(self._directory, self.devicePixelRatioF(), self)
-        proxy = QSortFilterProxyModel(self)
-        proxy.setSourceModel(self._model)
-        proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self._filter_box.textChanged.connect(proxy.setFilterFixedString)
+        self._proxy = QSortFilterProxyModel(self)
+        self._proxy.setSourceModel(self._model)
+        self._proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self._proxy.setFilterRole(RELAY_FILTER_ROLE)
+        self._filter_box.textChanged.connect(self._proxy.setFilterFixedString)
         view = QListView()
         view.setUniformItemSizes(True)
         view.setSpacing(RELAY_ITEM_SPACING)
         view.setIconSize(QSize(RELAY_ICON_SIZE, RELAY_ICON_SIZE))
         view.setItemDelegate(RelayItemDelegate(view))
-        view.setModel(proxy)
+        view.setModel(self._proxy)
+        view.selectionModel().currentChanged.connect(self._select_relay_row)
+        self._selected_url: RelayUrl | None = None
+        self._detail = QScrollArea()
+        self._detail.setWidgetResizable(True)
+        self._detail.setFrameShape(QFrame.Shape.NoFrame)
         relay_list = QWidget()
         list_layout = QVBoxLayout(relay_list)
         list_layout.setContentsMargins(0, 0, 0, 0)
@@ -101,7 +108,7 @@ class DirectoryPanel(QWidget):
         split = QSplitter(Qt.Orientation.Horizontal)
         split.setHandleWidth(LAYOUT_GAP)
         split.addWidget(relay_list)
-        split.addWidget(QWidget())
+        split.addWidget(self._detail)
         split.setStretchFactor(0, 0)
         split.setStretchFactor(1, 1)
 
@@ -144,6 +151,8 @@ class DirectoryPanel(QWidget):
             _log.warning("relay directory is busy, stop the refresh first")
             return
         self._model.reload_relay_urls()
+        self._selected_url = None
+        self._detail.setWidget(QWidget())
 
     def _set_refresh_controls(self, *, running: bool) -> None:
         self._plan_box.setEnabled(not running)
@@ -165,9 +174,27 @@ class DirectoryPanel(QWidget):
             self._show_relay_verdict_change(self._directory.update_relay_record(record))
 
     def _show_relay_verdict_change(self, change: RelayVerdictChange) -> None:
+        url = change.record.url
         if change.previous is change.current:
-            self._model.refresh_relay_url(change.current, change.record.url)
+            self._model.refresh_relay_url(change.current, url)
+        else:
+            if change.previous is not None:
+                self._model.remove_relay_url(change.previous, url)
+            self._model.insert_relay_url(change.current, url)
+        if url == self._selected_url:
+            self._show_relay_card(change.current, url)
+
+    def _select_relay_row(self, current: QModelIndex) -> None:
+        if not current.isValid():
             return
-        if change.previous is not None:
-            self._model.remove_relay_url(change.previous, change.record.url)
-        self._model.insert_relay_url(change.current, change.record.url)
+        verdict, url = self._model.locate_relay_row(self._proxy.mapToSource(current).row())
+        self._selected_url = url
+        self._show_relay_card(verdict, url)
+
+    def _show_relay_card(self, verdict: RelayVerdict, url: RelayUrl) -> None:
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.addWidget(RelayCard(self._directory.select_relay_records_by_verdict(verdict)[url]))
+        page_layout.addStretch(1)
+        self._detail.setWidget(page)
