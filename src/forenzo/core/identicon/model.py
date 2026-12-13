@@ -27,3 +27,27 @@ class IdenticonTile:
 class IdenticonSpec:
     base: HsvColor
     tiles: tuple[IdenticonTile, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FilledPolygon:
+    points: tuple[tuple[float, float], ...]
+    color: HsvColor | None
+
+
+@dataclass(frozen=True, slots=True)
+class FilledPie:
+    center: tuple[float, float]
+    radius: float
+    start_degrees: float
+    span_degrees: float
+    color: HsvColor | None
+
+
+type IdenticonShape = FilledPolygon | FilledPie
+
+
+@dataclass(frozen=True, slots=True)
+class IdenticonDrawing:
+    base: HsvColor
+    shapes: tuple[IdenticonShape, ...]

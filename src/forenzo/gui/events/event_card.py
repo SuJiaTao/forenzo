@@ -9,6 +9,7 @@ from forenzo.core.content.format import format_event_age, format_event_json, for
 from forenzo.core.content.model import EventView
 from forenzo.core.content.parse import parse_event_view
 from forenzo.core.directory.model import RelayUrl
+from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.core.sampler.model import Sighting
 from forenzo.gui.events.card_frame import CardFrame
 from forenzo.gui.identicon.label import build_identicon_label
@@ -68,6 +69,6 @@ def _build_card_header(view: EventView, now: int) -> QWidget:
     layout = QHBoxLayout(header)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(LAYOUT_GAP)
-    layout.addWidget(build_identicon_label(view.author, IDENTICON_SIZE))
+    layout.addWidget(build_identicon_label(TRUCHET_IDENTICON_STYLE, view.author, IDENTICON_SIZE))
     layout.addWidget(title)
     return header

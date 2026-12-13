@@ -9,8 +9,8 @@ from forenzo.assets.icons import load_bootstrap_icon
 from forenzo.core.content.format import format_event_age, format_event_json, format_npub, format_short_npub
 from forenzo.core.content.parse import parse_event_view
 from forenzo.core.identicon.contrast import pick_contrast_text_color
-from forenzo.core.identicon.derive import derive_identicon_spec
 from forenzo.core.identicon.model import HsvColor
+from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.core.media.palette import pick_dominant_color
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.profile import is_bridged_profile, read_display_name, read_profile_media_urls, read_profile_summary
@@ -38,10 +38,10 @@ class UserCard(QWidget):
     def __init__(self, record: UserRecord, fetcher: MediaFetcher) -> None:
         super().__init__()
         pubkey = bytes.fromhex(record.pubkey)
-        base = derive_identicon_spec(pubkey).base
+        base = TRUCHET_IDENTICON_STYLE.derive_identicon_drawing(pubkey).base
         self._pubkey = record.pubkey
         self._fetcher = fetcher
-        self._avatar = build_identicon_label(pubkey, USER_AVATAR_SIZE)
+        self._avatar = build_identicon_label(TRUCHET_IDENTICON_STYLE, pubkey, USER_AVATAR_SIZE)
         self._media_button = MediaFetchButton()
         self._media_button.clicked.connect(self._request_media_images)
         self._name_label = QLabel()
