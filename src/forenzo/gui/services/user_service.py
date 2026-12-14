@@ -13,6 +13,7 @@ from forenzo.core.shared.cancellation import CancelToken
 from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.constants import HYDRATION_INDEXERS
 from forenzo.core.users.discovery import start_user_discovery
+from forenzo.core.users.model import UnresolvedAuthor
 from forenzo.core.users.plans import select_sample_relay_urls
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
@@ -28,6 +29,7 @@ class _SamplerBridge(QObject):
 class UserService(QObject):
     state_changed = Signal()
     users_found = Signal(int)
+    unresolved_authors_found = Signal(object)
 
     def __init__(self, relays: RelayStore, users: UserStore) -> None:
         super().__init__()
@@ -65,9 +67,11 @@ class UserService(QObject):
     def _apply_user_sighting(self, sighting: Sighting) -> None:
         self._users.apply_user_sightings((sighting,), time.time())
 
-    def _finish_user_discovery(self, future: Future[None]) -> None:
+    def _finish_user_discovery(self, future: Future[tuple[UnresolvedAuthor, ...] | None]) -> None:
         if (error := future.exception()) is not None:
             _log.error("user sampling failed", exc_info=error)
+        elif (unresolved := future.result()) is not None:
+            self.unresolved_authors_found.emit(unresolved)
         self._running = False
         self.users_found.emit(len(self._users.snapshot_user_keys() - self._known_keys))
         self.state_changed.emit()

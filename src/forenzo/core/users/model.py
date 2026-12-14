@@ -20,3 +20,10 @@ class UserRecord:
 class ProfileSummary:
     about: str
     fields: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class UnresolvedAuthor:
+    pubkey: PubkeyHex
+    relay_url: RelayUrl
+    note_jsons: tuple[str, ...]

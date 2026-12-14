@@ -1,6 +1,7 @@
 import json
 import logging
 import time
+from collections.abc import Collection
 from typing import cast, override
 
 import nostr_sdk as ns
@@ -17,6 +18,8 @@ from forenzo.core.sampler.constants import (
 )
 from forenzo.core.sampler.model import SampleStrategy, SlotWaiter
 from forenzo.core.shared.keys import PubkeyHex, read_pubkey_hex
+from forenzo.core.users.constants import UNRESOLVED_NOTES_PER_AUTHOR
+from forenzo.core.users.model import UnresolvedAuthor
 
 _log = logging.getLogger(__name__)
 
@@ -40,7 +43,7 @@ class UserSampleStrategy(SampleStrategy):
     def __init__(self, window_s: int, page_size: int, page_timeout_s: float) -> None:
         self._note_query = _build_recent_filter((NOTE_KIND,), window_s, page_size)
         self._page_timeout_s = page_timeout_s
-        self._seen_authors: set[PubkeyHex] = set()
+        self._seen_notes: dict[PubkeyHex, tuple[RelayUrl, list[str]]] = {}
         self._profiled_authors: set[PubkeyHex] = set()
         self._listed_authors: set[PubkeyHex] = set()
         self._bot_authors: set[PubkeyHex] = set()
@@ -52,7 +55,7 @@ class UserSampleStrategy(SampleStrategy):
         authors = {read_pubkey_hex(note.author()): note.author() for note in notes}
         if not authors:
             return [], note_error
-        self._seen_authors.update(authors)
+        self._record_author_notes(url, notes)
         await wait_for_slot()
         profile_query = ns.Filter().kinds([ns.Kind(PROFILE_KIND)]).authors(list(authors.values()))
         profiles, profile_error = await reader.fetch_event_page(profile_query, self._page_timeout_s)
@@ -79,9 +82,22 @@ class UserSampleStrategy(SampleStrategy):
     def find_missing_authors(self) -> list[PubkeyHex]:
         return [
             author
-            for author in self._seen_authors
+            for author in self._seen_notes
             if author not in self._profiled_authors or (author not in self._listed_authors and author not in self._bot_authors)
         ]
+
+    def find_unresolved_authors(self, hydrated_profiles: Collection[PubkeyHex]) -> tuple[UnresolvedAuthor, ...]:
+        return tuple(
+            UnresolvedAuthor(author, url, tuple(note_jsons))
+            for author, (url, note_jsons) in self._seen_notes.items()
+            if note_jsons and author not in self._profiled_authors and author not in hydrated_profiles
+        )
+
+    def _record_author_notes(self, url: RelayUrl, notes: list[ns.Event]) -> None:
+        for note in notes:
+            note_jsons = self._seen_notes.setdefault(read_pubkey_hex(note.author()), (url, []))[1]
+            if len(note_jsons) < UNRESOLVED_NOTES_PER_AUTHOR and note.verify():
+                note_jsons.append(note.as_json())
 
     def _record_author_profiles(self, profiles: list[ns.Event]) -> list[ns.Event]:
         resolved: list[ns.Event] = []
