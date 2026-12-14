@@ -19,3 +19,4 @@ PREVIOUS_PAGE_ICON_NAME: Final = "arrow-left"
 NEXT_PAGE_ICON_NAME: Final = "arrow-right"
 PAGE_BAR_MARGIN: Final = 12
 PAGER_LAYOUT_DELAY_MS: Final = 100
+CARD_BUILD_BATCH: Final = 8

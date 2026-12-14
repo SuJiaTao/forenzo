@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterable
 from functools import partial
 from typing import override
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QFontDatabase, QResizeEvent
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
@@ -10,6 +10,7 @@ from forenzo.assets.icons import load_bootstrap_icon
 from forenzo.gui.theme.constants import CARD_SPACING, HEADER_HEIGHT, LAYOUT_GAP, PAGE_BAR_OBJECT_NAME, PAGE_BUTTON_OBJECT_NAME
 from forenzo.gui.widgets.card import Card
 from forenzo.gui.widgets.constants import (
+    CARD_BUILD_BATCH,
     CARD_PAGE_SIZE,
     NEXT_PAGE_ICON_NAME,
     PAGE_BAR_MARGIN,
@@ -35,6 +36,9 @@ class CardPager[K](QWidget):
         self._layout_timer.setSingleShot(True)
         self._layout_timer.setInterval(PAGER_LAYOUT_DELAY_MS)
         self._layout_timer.timeout.connect(self._lay_out_page_cards)
+        self._build_timer = QTimer(self)
+        self._build_timer.setSingleShot(True)
+        self._build_timer.timeout.connect(self._lay_out_page_cards)
 
         cards = QWidget()
         cards_layout = QVBoxLayout(cards)
@@ -68,6 +72,7 @@ class CardPager[K](QWidget):
     def forget_page_cards(self, keys: Iterable[K]) -> None:
         for key in keys:
             if (card := self._cards.pop(key, None)) is not None:
+                card.hide()
                 card.deleteLater()
         self._layout_timer.start()
 
@@ -96,20 +101,30 @@ class CardPager[K](QWidget):
         start = self._page * CARD_PAGE_SIZE
         page_keys = self._keys[start : start + CARD_PAGE_SIZE]
         for key in set(self._cards) - set(page_keys):
-            self._cards.pop(key).deleteLater()
+            card = self._cards.pop(key)
+            card.hide()
+            card.deleteLater()
         for card in self._cards.values():
             self._grid.removeWidget(card)
+        built = 0
         for index, key in enumerate(page_keys):
             if (card := self._cards.get(key)) is None:
+                if built == CARD_BUILD_BATCH:
+                    self._build_timer.start()
+                    continue
                 card = self._cards[key] = self._build_card(key)
+                built += 1
             self._grid.addWidget(card, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
         for column in range(self._grid.columnCount()):
             self._grid.setColumnStretch(column, 1 if column < columns else 0)
+        # NOTE: settle nested layout requests now, so new cards are never painted half laid out.
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
         self._show_page_buttons()
 
     def _show_page_buttons(self) -> None:
         while (item := self._page_buttons.takeAt(0)) is not None:
             if (widget := item.widget()) is not None:
+                widget.hide()
                 widget.deleteLater()
         pages = self._count_pages()
         start, end = self._page - PAGE_RADIUS, self._page + PAGE_RADIUS + 1

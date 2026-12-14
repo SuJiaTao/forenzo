@@ -13,12 +13,11 @@ class JsonSwitchView(QWidget):
         self._content = content
         self._json_toggle = IconSwitch(load_bootstrap_icon(CONTENT_ICON_NAME), load_bootstrap_icon(JSON_ICON_NAME), JSON_TOGGLE_SIZE)
         self._json_toggle.toggled.connect(self._show_selected_page)
-        self._json_view = WrappingTextView()
-        self._json_view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(content)
-        layout.addWidget(self._json_view)
+        self._json_text = ""
+        self._json_view: WrappingTextView | None = None
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.addWidget(content)
         self._show_selected_page()
 
     @property
@@ -26,9 +25,17 @@ class JsonSwitchView(QWidget):
         return self._json_toggle
 
     def show_json_text(self, text: str) -> None:
-        self._json_view.setPlainText(text)
+        self._json_text = text
+        if self._json_view is not None:
+            self._json_view.setPlainText(text)
 
     def _show_selected_page(self) -> None:
         json_shown = self._json_toggle.isChecked()
-        self._json_view.setVisible(json_shown)
+        if json_shown and self._json_view is None:
+            self._json_view = WrappingTextView()
+            self._json_view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+            self._json_view.setPlainText(self._json_text)
+            self._layout.addWidget(self._json_view)
+        if self._json_view is not None:
+            self._json_view.setVisible(json_shown)
         self._content.setVisible(not json_shown)
