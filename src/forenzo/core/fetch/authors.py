@@ -6,13 +6,12 @@ from functools import partial
 
 import nostr_sdk as ns
 
-from forenzo.core.events.constants import AUTHOR_FETCH_WORKERS
-from forenzo.core.events.model import AuthorEventQuery, FetchedEvent, OutboxRequest
-from forenzo.core.network.constants import TIMEOUT_REASON
+from forenzo.core.fetch.constants import AUTHOR_FETCH_WORKERS
+from forenzo.core.fetch.hosts import record_host_outcome
+from forenzo.core.fetch.model import AuthorEventQuery, AuthorRequest, FetchedEvent
 from forenzo.core.network.host import submit_network_work
 from forenzo.core.network.relay_reader import RelayReader, open_relay_reader
 from forenzo.core.relays.crawler.constants import HOST_UNREACHABLE_REASON
-from forenzo.core.relays.crawler.fetch import is_transient_error
 from forenzo.core.relays.crawler.scheduler import HostScheduler
 from forenzo.core.relays.model import CrawlConfig, RelayUrl
 from forenzo.core.shared.cancellation import CancelToken
@@ -23,13 +22,13 @@ _log = logging.getLogger(__name__)
 
 
 def start_author_event_fetch(
-    plan: Sequence[OutboxRequest], query: AuthorEventQuery, crawl: CrawlConfig, token: CancelToken
+    plan: Sequence[AuthorRequest], query: AuthorEventQuery, crawl: CrawlConfig, token: CancelToken
 ) -> Future[tuple[FetchedEvent, ...] | None]:
     return submit_network_work(partial(fetch_author_events, plan, query, crawl, token), token)
 
 
 async def fetch_author_events(
-    plan: Sequence[OutboxRequest], query: AuthorEventQuery, crawl: CrawlConfig, token: CancelToken
+    plan: Sequence[AuthorRequest], query: AuthorEventQuery, crawl: CrawlConfig, token: CancelToken
 ) -> tuple[FetchedEvent, ...]:
     run = _AuthorFetchRun(plan, query, crawl, token)
     pending: asyncio.Queue[RelayUrl] = asyncio.Queue()
@@ -41,8 +40,8 @@ async def fetch_author_events(
 
 
 class _AuthorFetchRun:
-    def __init__(self, plan: Sequence[OutboxRequest], query: AuthorEventQuery, crawl: CrawlConfig, token: CancelToken) -> None:
-        self._requests: dict[RelayUrl, list[OutboxRequest]] = {}
+    def __init__(self, plan: Sequence[AuthorRequest], query: AuthorEventQuery, crawl: CrawlConfig, token: CancelToken) -> None:
+        self._requests: dict[RelayUrl, list[AuthorRequest]] = {}
         for request in plan:
             self._requests.setdefault(request.relay_url, []).append(request)
         self._query = query
@@ -73,10 +72,7 @@ class _AuthorFetchRun:
             error = await reader.connect_to_relay(self._crawl.connect_timeout_s)
             if error is None:
                 events, error = await self._fetch_author_pages(url, reader)
-        if error is None or events:
-            self._scheduler.record_host_success(url)
-        elif is_transient_error(error):
-            self._scheduler.record_host_failure(url, timed_out=error == TIMEOUT_REASON)
+        record_host_outcome(self._scheduler, url, error, delivered=bool(events))
         accepted = self._accept_author_events(url, events)
         _log.info("%s: %d events, %d accepted%s", url, len(events), accepted, f", {error}" if error else "")
 
@@ -90,7 +86,7 @@ class _AuthorFetchRun:
                 return events, error
         return events, None
 
-    def _build_author_filter(self, request: OutboxRequest) -> ns.Filter:
+    def _build_author_filter(self, request: AuthorRequest) -> ns.Filter:
         authors = [ns.PublicKey.parse(author) for author in request.authors]
         query = ns.Filter().kinds([ns.Kind(kind) for kind in self._query.kinds]).authors(authors).limit(len(authors) * self._query.per_author_limit)
         return query if self._query.since is None else query.since(ns.Timestamp.from_secs(self._query.since))

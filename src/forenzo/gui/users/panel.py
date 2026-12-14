@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Iterable
-from typing import override
+from typing import cast, override
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QResizeEvent
@@ -10,6 +10,7 @@ from forenzo.core.relays.glyph import pick_relay_glyph
 from forenzo.core.relays.model import RelayUrl
 from forenzo.core.relays.summary import read_relay_name
 from forenzo.core.shared.keys import PubkeyHex
+from forenzo.core.users.model import UnresolvedAuthor
 from forenzo.gui.media.fetcher import MediaFetcher
 from forenzo.gui.relays.relay_list.format import format_relay_label
 from forenzo.gui.relays.relay_strip import RelayLabel
@@ -18,7 +19,8 @@ from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import CARD_SPACING, LAYOUT_GAP
-from forenzo.gui.users.constants import LAYOUT_DELAY_MS, USER_CARD_MIN_WIDTH
+from forenzo.gui.users.constants import LAYOUT_DELAY_MS, UNRESOLVED_AUTHOR_LIMIT, USER_CARD_MIN_WIDTH
+from forenzo.gui.users.unresolved_card import UnresolvedCard
 from forenzo.gui.users.user_card import UserCard
 from forenzo.gui.widgets.constants import CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
 from forenzo.gui.widgets.header_button import HeaderButton
@@ -34,7 +36,9 @@ class UserPanel(QWidget):
         self._users.changed.connect(self._show_user_change)
         self._service = service
         self._service.state_changed.connect(self._show_discovery_state)
+        self._service.unresolved_authors_found.connect(self._show_unresolved_authors)
         self._cards: dict[PubkeyHex, UserCard] = {}
+        self._unresolved_cards: dict[PubkeyHex, UnresolvedCard] = {}
         self._media_fetcher = MediaFetcher(self)
         self._layout_timer = QTimer(self)
         self._layout_timer.setSingleShot(True)
@@ -83,7 +87,9 @@ class UserPanel(QWidget):
     def _show_user_change(self, change: StoreChange[PubkeyHex]) -> None:
         if change.cleared:
             self._remove_user_cards(set(self._cards))
+            self._remove_unresolved_cards(set(self._unresolved_cards))
         self._remove_user_cards(change.removed)
+        self._remove_unresolved_cards(change.upserted)
         for pubkey in change.upserted:
             if (record := self._users.find_user_record(pubkey)) is None:
                 continue
@@ -91,6 +97,14 @@ class UserPanel(QWidget):
                 card.show_user_record(record)
             else:
                 self._cards[pubkey] = UserCard(record, self._media_fetcher, self._describe_relay)
+        self._layout_timer.start()
+
+    def _show_unresolved_authors(self, authors: object) -> None:
+        for author in cast(tuple[UnresolvedAuthor, ...], authors):
+            if author.pubkey not in self._cards and author.pubkey not in self._unresolved_cards:
+                self._unresolved_cards[author.pubkey] = UnresolvedCard(author)
+        overflow = len(self._unresolved_cards) - UNRESOLVED_AUTHOR_LIMIT
+        self._remove_unresolved_cards(list(self._unresolved_cards)[: max(0, overflow)])
         self._layout_timer.start()
 
     def _describe_relay(self, url: RelayUrl) -> RelayLabel:
@@ -101,10 +115,11 @@ class UserPanel(QWidget):
 
     def _lay_out_user_cards(self) -> None:
         columns = max(1, (self._scroll.viewport().width() + CARD_SPACING) // (USER_CARD_MIN_WIDTH + CARD_SPACING))
-        for card in self._cards.values():
+        for card in (*self._cards.values(), *self._unresolved_cards.values()):
             self._grid.removeWidget(card)
-        for index, record in enumerate(self._users.list_users_by_last_seen()):
-            self._grid.addWidget(self._cards[record.pubkey], index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
+        users = [self._cards[record.pubkey] for record in self._users.list_users_by_last_seen()]
+        for index, card in enumerate([*users, *reversed(self._unresolved_cards.values())]):
+            self._grid.addWidget(card, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
         for column in range(self._grid.columnCount()):
             self._grid.setColumnStretch(column, 1 if column < columns else 0)
 
@@ -114,4 +129,9 @@ class UserPanel(QWidget):
     def _remove_user_cards(self, pubkeys: Iterable[PubkeyHex]) -> None:
         for pubkey in pubkeys:
             if (card := self._cards.pop(pubkey, None)) is not None:
+                card.deleteLater()
+
+    def _remove_unresolved_cards(self, pubkeys: Iterable[PubkeyHex]) -> None:
+        for pubkey in pubkeys:
+            if (card := self._unresolved_cards.pop(pubkey, None)) is not None:
                 card.deleteLater()

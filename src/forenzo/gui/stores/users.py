@@ -2,7 +2,7 @@ from collections.abc import Iterable
 
 from PySide6.QtCore import QObject, Signal
 
-from forenzo.core.sampler.model import Sighting
+from forenzo.core.fetch.model import Sighting
 from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.index import UserIndex
 from forenzo.core.users.model import UserRecord

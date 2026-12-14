@@ -3,20 +3,19 @@ from collections.abc import Sequence
 from concurrent.futures import Future
 from functools import partial
 
-from forenzo.core.events.fetch import fetch_author_events
-from forenzo.core.events.model import AuthorEventQuery
+from forenzo.core.fetch.authors import fetch_author_events
+from forenzo.core.fetch.constants import PROFILE_KIND
+from forenzo.core.fetch.model import AuthorEventQuery, SamplerConfig, Sighting, SightingCallback
+from forenzo.core.fetch.sample import sample_relays
 from forenzo.core.network.host import submit_network_work
 from forenzo.core.relays.model import RelayUrl
-from forenzo.core.sampler.constants import PROFILE_KIND
-from forenzo.core.sampler.model import SamplerConfig, Sighting, SightingCallback
-from forenzo.core.sampler.sample import sample_relays
-from forenzo.core.sampler.strategies import build_user_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.constants import HYDRATION_KINDS
 from forenzo.core.users.model import UnresolvedAuthor
 from forenzo.core.users.plans import build_hydration_plan
 from forenzo.core.users.profile import is_bot_profile, read_event_kind
+from forenzo.core.users.strategy import build_user_sample_strategy
 
 _log = logging.getLogger(__name__)
 

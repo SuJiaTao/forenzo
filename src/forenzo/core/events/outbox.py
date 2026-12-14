@@ -2,18 +2,18 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 
 from forenzo.core.events.constants import OUTBOX_AUTHOR_CHUNK, OUTBOX_RELAYS_PER_AUTHOR
-from forenzo.core.events.model import OutboxRequest
+from forenzo.core.fetch.model import AuthorRequest
 from forenzo.core.relays.model import RelayUrl
 from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.relay_lists import read_outbox_relay_urls
 
 
-def build_outbox_plan(records: Iterable[UserRecord], available: Collection[RelayUrl]) -> tuple[OutboxRequest, ...]:
+def build_outbox_plan(records: Iterable[UserRecord], available: Collection[RelayUrl]) -> tuple[AuthorRequest, ...]:
     candidates = {record.pubkey: urls for record in records if (urls := _select_candidate_relay_urls(record, available))}
     authors_by_relay = _cover_author_relays(candidates)
     return tuple(
-        OutboxRequest(url, tuple(authors[start : start + OUTBOX_AUTHOR_CHUNK]))
+        AuthorRequest(url, tuple(authors[start : start + OUTBOX_AUTHOR_CHUNK]))
         for url, authors in authors_by_relay.items()
         for start in range(0, len(authors), OUTBOX_AUTHOR_CHUNK)
     )

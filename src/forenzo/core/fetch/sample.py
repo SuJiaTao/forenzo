@@ -1,21 +1,21 @@
 import asyncio
 import logging
+import time
 from collections.abc import Sequence
 from concurrent.futures import Future
 from functools import partial
 
 import nostr_sdk as ns
 
-from forenzo.core.network.constants import TIMEOUT_REASON
+from forenzo.core.fetch.constants import MAX_SAMPLED_RELAYS, SAMPLE_TARGET, SAMPLE_WORKERS
+from forenzo.core.fetch.hosts import record_host_outcome
+from forenzo.core.fetch.model import SampleFetcher, SamplerConfig, SampleStrategy, Sighting, SightingCallback
 from forenzo.core.network.host import submit_network_work
 from forenzo.core.network.relay_reader import open_relay_reader
 from forenzo.core.relays.crawler.constants import HOST_UNREACHABLE_REASON
 from forenzo.core.relays.crawler.crawl import build_default_config
-from forenzo.core.relays.crawler.fetch import is_transient_error
 from forenzo.core.relays.crawler.scheduler import HostScheduler
 from forenzo.core.relays.model import RelayUrl
-from forenzo.core.sampler.constants import MAX_SAMPLED_RELAYS, SAMPLE_TARGET, SAMPLE_WORKERS
-from forenzo.core.sampler.model import SampleFetcher, SamplerConfig, SampleStrategy, Sighting, SightingCallback
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.core.shared.workers import drain_work_queue
 
@@ -29,6 +29,11 @@ def build_default_sampler_config() -> SamplerConfig:
         workers=SAMPLE_WORKERS,
         crawl=build_default_config(),
     )
+
+
+def build_recent_filter(kinds: tuple[int, ...], window_s: int, page_size: int) -> ns.Filter:
+    since = ns.Timestamp.from_secs(int(time.time()) - window_s)
+    return ns.Filter().kinds([ns.Kind(kind) for kind in kinds]).since(since).limit(page_size)
 
 
 def start_relay_sampling(
@@ -105,15 +110,9 @@ class _SampleRun:
             error = await reader.connect_to_relay(self._config.crawl.connect_timeout_s)
             if error is None:
                 events, error = await fetch(url, reader, partial(self._scheduler.wait_for_host_slot, url))
-        self._record_host_outcome(url, events, error)
+        record_host_outcome(self._scheduler, url, error, delivered=bool(events))
         new, forged = self._emit_sightings(url, events)
         _log.info("%s: %d samples, %d new, %d forged%s", url, len(events), new, forged, f", {error}" if error else "")
-
-    def _record_host_outcome(self, url: RelayUrl, events: list[ns.Event], error: str | None) -> None:
-        if error is None or events:
-            self._scheduler.record_host_success(url)
-        elif is_transient_error(error):
-            self._scheduler.record_host_failure(url, timed_out=error == TIMEOUT_REASON)
 
     def _emit_sightings(self, url: RelayUrl, events: list[ns.Event]) -> tuple[int, int]:
         new = forged = 0

@@ -1,7 +1,7 @@
 from typing import Final
 
+from forenzo.core.fetch.constants import PROFILE_KIND
 from forenzo.core.relays.model import ListKind
-from forenzo.core.sampler.constants import PROFILE_KIND
 
 DISPLAY_NAME_FIELDS: Final = ("display_name", "name")
 DISPLAY_NAME_MAX_LENGTH: Final = 64
@@ -48,3 +48,4 @@ DEEP_RELAY_SHARE: Final = 0.5
 HYDRATION_INDEXERS: Final = 2
 HYDRATION_KINDS: Final = (PROFILE_KIND, ListKind.RELAY_LIST, ListKind.DM_RELAY_LIST)
 UNRESOLVED_NOTES_PER_AUTHOR: Final = 3
+NOTES_PER_RELAY: Final = 20

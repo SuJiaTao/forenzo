@@ -11,7 +11,7 @@ from forenzo.core.media.palette import pick_dominant_color
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.profile import is_bridged_profile, read_display_name, read_profile_media_urls, read_profile_summary
 from forenzo.core.users.relay_lists import read_relay_list_urls
-from forenzo.gui.identicon.label import build_identicon_label, show_avatar_image
+from forenzo.gui.identicon.label import build_identicon_label, pick_identicon_banner_color, show_avatar_image
 from forenzo.gui.media.fetch_button import MediaFetchButton
 from forenzo.gui.media.fetcher import MediaFetcher, MediaImageResults
 from forenzo.gui.media.image import pick_worst_media_result, read_image_pixels
@@ -27,14 +27,13 @@ from forenzo.gui.widgets.title_block import TitleBlock
 class UserCard(Card):
     def __init__(self, record: UserRecord, fetcher: MediaFetcher, describe_relay: RelayDescriber) -> None:
         pubkey = bytes.fromhex(record.pubkey)
-        base = TRUCHET_IDENTICON_STYLE.derive_identicon_drawing(pubkey).base
         title = TitleBlock()
         title.setToolTip(format_npub(record.pubkey))
         media_button = MediaFetchButton()
         fields_view = ProfileFieldsView(describe_relay)
         body = JsonSwitchView(fields_view)
         relay_strip = RelayStrip(describe_relay)
-        banner_color = QColor.fromHsvF(base.hue, base.saturation, base.value)
+        banner_color = pick_identicon_banner_color(pubkey)
         build_avatar = partial(build_identicon_label, TRUCHET_IDENTICON_STYLE, pubkey)
         super().__init__(build_avatar, title, body.json_toggle, body, banner_color=banner_color, banner_action=media_button, footer=relay_strip)
         self._pubkey = record.pubkey

@@ -5,10 +5,10 @@ from concurrent.futures import Future
 
 from PySide6.QtCore import QObject, Signal
 
+from forenzo.core.fetch.model import Sighting
+from forenzo.core.fetch.sample import build_default_sampler_config
 from forenzo.core.relays.model import RelayTrait, RelayVerdict
 from forenzo.core.relays.usability import collect_relay_traits
-from forenzo.core.sampler.model import Sighting
-from forenzo.core.sampler.sample import build_default_sampler_config
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.constants import HYDRATION_INDEXERS

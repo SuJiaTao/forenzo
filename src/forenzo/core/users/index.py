@@ -1,5 +1,5 @@
-from forenzo.core.sampler.constants import PROFILE_KIND
-from forenzo.core.sampler.model import Sighting
+from forenzo.core.fetch.constants import PROFILE_KIND
+from forenzo.core.fetch.model import Sighting
 from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.profile import read_event_kind, read_profile_created_at
