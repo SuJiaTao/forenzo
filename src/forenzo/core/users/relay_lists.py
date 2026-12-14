@@ -12,6 +12,10 @@ def read_relay_list_urls(relay_list_jsons: dict[int, str]) -> tuple[tuple[str, l
     return tuple((label, urls) for label, urls in rows if urls)
 
 
+def read_outbox_relay_urls(relay_list_jsons: dict[int, str]) -> list[RelayUrl]:
+    return _read_marked_relay_urls(relay_list_jsons.get(ListKind.RELAY_LIST))[0]
+
+
 def _read_marked_relay_urls(raw_json: str | None) -> tuple[list[RelayUrl], list[RelayUrl]]:
     outbox: list[RelayUrl] = []
     inbox: list[RelayUrl] = []

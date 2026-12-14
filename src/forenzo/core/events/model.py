@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from enum import Enum
 
+from forenzo.core.relays.model import RelayUrl
+
 
 class PostType(Enum):
     TEXT = "text"
@@ -19,3 +21,9 @@ class EventView:
     client: str | None
     post_type: PostType
     raw_json: str
+
+
+@dataclass(frozen=True, slots=True)
+class OutboxRequest:
+    relay_url: RelayUrl
+    authors: tuple[str, ...]
