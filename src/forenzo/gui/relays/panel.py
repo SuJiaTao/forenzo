@@ -13,7 +13,6 @@ from forenzo.gui.relays.constants import (
     CLEAR_DIALOG_TEXT,
     CLEAR_DIALOG_TITLE,
     CLEAR_PENDING_BUTTON_TEXT,
-    FILTER_BOX_WIDTH,
     FILTER_PLACEHOLDER_TEXT,
     FORCE_STOP_BUTTON_TEXT,
     GROWTH_STATE_TITLES,
@@ -38,6 +37,7 @@ from forenzo.gui.services.relay_service import RelayServiceController
 from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.theme.constants import HEADER_HEIGHT, LAYOUT_GAP
+from forenzo.gui.widgets.constants import FILTER_BOX_WIDTH
 from forenzo.gui.widgets.header_button import HeaderButton
 
 _log = logging.getLogger(__name__)

@@ -11,3 +11,5 @@ WORK_QUEUE_FAILED_MESSAGE: Final = "work queue items failed"
 PUBKEY_HEX_PATTERN: Final = re.compile(r"[0-9a-f]{64}")
 DATA_DIR_ENV: Final = "FORENZO_DATA_DIR"
 APP_DIR_NAME: Final = "forenzo"
+BARE_FILTER_CATEGORY: Final = ""
+FILTER_CATEGORY_SEPARATOR: Final = ":"

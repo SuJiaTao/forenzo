@@ -7,3 +7,8 @@ JSON_BLOCK_SEPARATOR: Final = "\n\n"
 UNRESOLVED_LABEL: Final = "unresolved"
 UNRESOLVED_AUTHOR_LIMIT: Final = 64
 USER_COUNT_FORMAT: Final = "{users} users · {unresolved} unresolved"
+USER_FILTER_COUNT_FORMAT: Final = "{shown_users} / {users} users · {shown_unresolved} / {unresolved} unresolved"
+USER_FILTER_PLACEHOLDER_TEXT: Final = "Filter · name: content: outbox: inbox: seen: tags: json: npub:"
+USER_FILTER_TOOLTIP: Final = (
+    "Words without a category match name, profile text or npub.\nAny word in a category can match; every category used must match."
+)

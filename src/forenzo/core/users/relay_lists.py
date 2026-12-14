@@ -16,6 +16,10 @@ def read_outbox_relay_urls(relay_list_jsons: dict[int, str]) -> list[RelayUrl]:
     return _read_marked_relay_urls(relay_list_jsons.get(ListKind.RELAY_LIST))[0]
 
 
+def read_inbox_relay_urls(relay_list_jsons: dict[int, str]) -> list[RelayUrl]:
+    return _read_marked_relay_urls(relay_list_jsons.get(ListKind.RELAY_LIST))[1]
+
+
 def _read_marked_relay_urls(raw_json: str | None) -> tuple[list[RelayUrl], list[RelayUrl]]:
     outbox: list[RelayUrl] = []
     inbox: list[RelayUrl] = []
