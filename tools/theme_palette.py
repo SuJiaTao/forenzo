@@ -28,10 +28,23 @@ class _Oklch:
     hue: float
 
 
+@dataclass(frozen=True, slots=True)
+class _Tuning:
+    dark_lift: float
+    neutral_chroma: float
+    base_offset: float
+
+
 type _Role = tuple[str, float, float, _Tint | tuple[float, float]]
 
 _HEX_PATTERN: Final = re.compile(r"#?[0-9a-fA-F]{6}")
-_NEUTRAL_CHROMA: Final = 0.015
+_DEFAULT_NEUTRAL_CHROMA: Final = 0.015
+_DEFAULT_DARK_LIFT: Final = 0.06
+_DEFAULT_BASE_OFFSET: Final = -0.03
+_BASE_ROLE: Final = "base"
+_SURFACE_ROLES: Final = frozenset(
+    {"window", "control", "control_hover", "control_pressed", "card_border", "identicon_background", "media_disc", "relay_pending"}
+)
 _ACCENT_CHROMA_MAX: Final = 0.12
 _GAMUT_STEPS: Final = 24
 _GAMUT_EPSILON: Final = 1e-6
@@ -96,7 +109,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Preview dark and light palettes tinted by an accent colour.")
     parser.add_argument("accents", type=_parse_accent_hex, nargs="+", help="accent colours as #RRGGBB")
     parser.add_argument("--and-preview", type=Path, metavar="DIR", help="render a preview PNG per accent into DIR")
+    parser.add_argument("--dark-lift", type=float, default=_DEFAULT_DARK_LIFT, help="lightness added to dark-mode surfaces")
+    parser.add_argument("--neutral-chroma", type=float, default=_DEFAULT_NEUTRAL_CHROMA, help="chroma of the accent-tinted neutrals")
+    parser.add_argument("--base-offset", type=float, default=_DEFAULT_BASE_OFFSET, help="dark-mode input base lightness relative to the window")
     arguments = parser.parse_args()
+    tuning = _Tuning(arguments.dark_lift, arguments.neutral_chroma, arguments.base_offset)
     accents: list[Rgb] = arguments.accents
     preview_dir: Path | None = arguments.and_preview
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
@@ -105,7 +122,7 @@ def main() -> int:
     for accent in accents:
         base = _convert_srgb_to_oklch(accent)
         _log.info("%s accent %s  L=%.2f C=%.3f H=%.0f", _format_swatch(accent), _format_hex(accent), base.lightness, base.chroma, base.hue)
-        palettes = {dark: _build_palette(base, dark=dark) for dark in (True, False)}
+        palettes = {dark: _build_palette(base, tuning, dark=dark) for dark in (True, False)}
         for dark, palette in palettes.items():
             _show_palette(palette, dark=dark)
         if preview_dir is not None:
@@ -144,18 +161,23 @@ def _parse_accent_hex(text: str) -> Rgb:
     return (int(digits[0:2], 16) / 255, int(digits[2:4], 16) / 255, int(digits[4:6], 16) / 255)
 
 
-def _build_palette(accent: _Oklch, *, dark: bool) -> dict[str, tuple[_Oklch, Rgb]]:
+def _build_palette(accent: _Oklch, tuning: _Tuning, *, dark: bool) -> dict[str, tuple[_Oklch, Rgb]]:
     palette: dict[str, tuple[_Oklch, Rgb]] = {}
     for name, dark_lightness, light_lightness, tint in _ROLES:
-        chroma, hue = _pick_role_chroma_hue(tint, accent)
-        color = _Oklch(dark_lightness if dark else light_lightness, chroma, hue)
+        chroma, hue = _pick_role_chroma_hue(tint, accent, tuning.neutral_chroma)
+        lift = tuning.dark_lift if dark and name in _SURFACE_ROLES else 0.0
+        color = _Oklch((dark_lightness if dark else light_lightness) + lift, chroma, hue)
         palette[name] = (color, _clamp_oklch_to_srgb(color))
+    if dark:
+        window = palette["window"][0]
+        base = replace(window, lightness=window.lightness + tuning.base_offset)
+        palette[_BASE_ROLE] = (base, _clamp_oklch_to_srgb(base))
     return palette
 
 
-def _pick_role_chroma_hue(tint: _Tint | tuple[float, float], accent: _Oklch) -> tuple[float, float]:
+def _pick_role_chroma_hue(tint: _Tint | tuple[float, float], accent: _Oklch, neutral_chroma: float) -> tuple[float, float]:
     if tint is _Tint.NEUTRAL:
-        return _NEUTRAL_CHROMA, accent.hue
+        return neutral_chroma, accent.hue
     if tint is _Tint.ACCENT:
         return min(accent.chroma, _ACCENT_CHROMA_MAX), accent.hue
     return tint
@@ -172,7 +194,8 @@ def _show_palette(palette: dict[str, tuple[_Oklch, Rgb]], *, dark: bool) -> None
         _log.info("%-12s on %-8s %5.2f:1  %s", role, background, ratio, "ok" if ratio >= minimum else f"below {minimum}:1")
     _log.info("Theme(")
     for name, (_, rgb) in palette.items():
-        _log.info('    %s="%s",', name, _format_hex(rgb))
+        if name != _BASE_ROLE:
+            _log.info('    %s="%s",', name, _format_hex(rgb))
     _log.info('    relay_sweep="%s",', _RELAY_SWEEP[dark])
     _log.info(")")
 
