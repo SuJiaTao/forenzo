@@ -3,7 +3,6 @@ from typing import Final, override
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, QPersistentModelIndex, Qt
 
 from forenzo.core.relays.glyph import pick_relay_glyph
-from forenzo.core.relays.index import RelayIndex
 from forenzo.core.relays.model import RelayUrl, RelayVerdict
 from forenzo.core.relays.summary import read_relay_name
 from forenzo.gui.relays.constants import OLDEST_FIRST_VERDICTS
@@ -15,15 +14,18 @@ from forenzo.gui.relays.relay_list.constants import (
     RELAY_PROCESSING_ROLE,
 )
 from forenzo.gui.relays.relay_list.format import format_relay_label
+from forenzo.gui.stores.model import StoreChange
+from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS
 
 _ROOT_INDEX: Final = QModelIndex()
 
 
 class RelayListModel(QAbstractListModel):
-    def __init__(self, relay_index: RelayIndex, pixel_ratio: float, parent: QObject | None = None) -> None:
+    def __init__(self, relays: RelayStore, pixel_ratio: float, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._relay_index = relay_index
+        self._relays = relays
+        self._relays.changed.connect(self._apply_relay_change)
         self._pixel_ratio = pixel_ratio
         self._urls = self._order_relay_urls()
         self._processing: set[RelayUrl] = set()
@@ -41,7 +43,7 @@ class RelayListModel(QAbstractListModel):
         if not index.isValid():
             return None
         verdict, url = self.locate_relay_row(index.row())
-        record = self._relay_index.select_relay_records_by_verdict(verdict).get(url)
+        record = self._relays.select_relay_records_by_verdict(verdict).get(url)
         if record is None:
             return None
         if role == RELAY_FILTER_ROLE:
@@ -75,31 +77,50 @@ class RelayListModel(QAbstractListModel):
     def count_relay_urls(self, verdict: RelayVerdict) -> int:
         return len(self._urls[verdict])
 
-    def insert_relay_url(self, verdict: RelayVerdict, url: RelayUrl) -> None:
+    def _insert_relay_url(self, verdict: RelayVerdict, url: RelayUrl) -> None:
         position = len(self._urls[verdict]) if verdict in OLDEST_FIRST_VERDICTS else 0
         row = self._find_verdict_offset(verdict) + position
         self.beginInsertRows(_ROOT_INDEX, row, row)
         self._urls[verdict].insert(position, url)
         self.endInsertRows()
 
-    def remove_relay_url(self, verdict: RelayVerdict, url: RelayUrl) -> None:
+    def _remove_relay_url(self, verdict: RelayVerdict, url: RelayUrl) -> None:
         position = self._urls[verdict].index(url)
         row = self._find_verdict_offset(verdict) + position
         self.beginRemoveRows(_ROOT_INDEX, row, row)
         del self._urls[verdict][position]
         self.endRemoveRows()
 
-    def refresh_relay_url(self, verdict: RelayVerdict, url: RelayUrl) -> None:
+    def _refresh_relay_url(self, verdict: RelayVerdict, url: RelayUrl) -> None:
         index = self.index(self._find_verdict_offset(verdict) + self._urls[verdict].index(url))
         self.dataChanged.emit(index, index)
+
+    def _apply_relay_change(self, change: StoreChange[RelayUrl]) -> None:
+        if change.cleared or change.removed:
+            self._reload_relay_urls()
+            return
+        for url in change.upserted:
+            current = self._relays.find_relay_verdict(url)
+            previous = self._find_relay_verdict(url)
+            if current is None:
+                continue
+            if previous is current:
+                self._refresh_relay_url(current, url)
+                continue
+            if previous is not None:
+                self._remove_relay_url(previous, url)
+            self._insert_relay_url(current, url)
+
+    def _find_relay_verdict(self, url: RelayUrl) -> RelayVerdict | None:
+        return next((verdict for verdict, urls in self._urls.items() if url in urls), None)
 
     def _refresh_relay_row(self, url: RelayUrl) -> None:
         for verdict, urls in self._urls.items():
             if url in urls:
-                self.refresh_relay_url(verdict, url)
+                self._refresh_relay_url(verdict, url)
                 return
 
-    def reload_relay_urls(self) -> None:
+    def _reload_relay_urls(self) -> None:
         self.beginResetModel()
         self._urls = self._order_relay_urls()
         self.endResetModel()
@@ -107,7 +128,7 @@ class RelayListModel(QAbstractListModel):
     def _order_relay_urls(self) -> dict[RelayVerdict, list[RelayUrl]]:
         ordered: dict[RelayVerdict, list[RelayUrl]] = {}
         for verdict in RelayVerdict:
-            urls = list(self._relay_index.select_relay_records_by_verdict(verdict))
+            urls = list(self._relays.select_relay_records_by_verdict(verdict))
             ordered[verdict] = urls if verdict in OLDEST_FIRST_VERDICTS else urls[::-1]
         return ordered
 

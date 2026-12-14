@@ -38,6 +38,6 @@ def _is_public_host(host: str) -> bool:
 
 
 def _is_clean_relay_path(path: str, query: str) -> bool:
-    if EMBEDDED_SCHEME_PATTERN.search(path):
+    if EMBEDDED_SCHEME_PATTERN.search(path + query):
         return False
     return not any(char.isspace() or not char.isprintable() for char in unquote(path + query))

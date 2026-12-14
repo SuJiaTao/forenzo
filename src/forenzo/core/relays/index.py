@@ -18,7 +18,7 @@ class RelayIndex:
         self._index: dict[RelayVerdict, dict[RelayUrl, RelayRecord]] = {verdict: {} for verdict in RelayVerdict}
 
     def update_relay_record(self, record: RelayRecord) -> RelayVerdictChange:
-        previous = self._find_relay_verdict(record.url)
+        previous = self.find_relay_verdict(record.url)
         if previous is not None:
             del self._index[previous][record.url]
         current = classify_relay_usability(record, self._rules)
@@ -29,7 +29,7 @@ class RelayIndex:
         return MappingProxyType(self._index[verdict])
 
     def find_relay_record(self, url: RelayUrl) -> RelayRecord | None:
-        verdict = self._find_relay_verdict(url)
+        verdict = self.find_relay_verdict(url)
         return None if verdict is None else self._index[verdict][url]
 
     def reclassify_relay_records(self, rules: UsabilityRules) -> list[RelayVerdictChange]:
@@ -44,10 +44,10 @@ class RelayIndex:
 
     def remove_relay_records(self, urls: Iterable[RelayUrl]) -> None:
         for url in urls:
-            if (verdict := self._find_relay_verdict(url)) is not None:
+            if (verdict := self.find_relay_verdict(url)) is not None:
                 del self._index[verdict][url]
 
-    def _find_relay_verdict(self, url: RelayUrl) -> RelayVerdict | None:
+    def find_relay_verdict(self, url: RelayUrl) -> RelayVerdict | None:
         return next((verdict for verdict, bucket in self._index.items() if url in bucket), None)
 
 

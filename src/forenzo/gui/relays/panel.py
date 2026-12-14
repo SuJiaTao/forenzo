@@ -5,8 +5,7 @@ from functools import partial
 from PySide6.QtCore import QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QListView, QMessageBox, QScrollArea, QSplitter, QVBoxLayout, QWidget
 
-from forenzo.core.relays.index import RelayIndex, clear_pending_relay_index, clear_relay_index
-from forenzo.core.relays.model import NodeFetched, NodeStarted, RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange
+from forenzo.core.relays.model import NodeFetched, NodeStarted, RelayRecord, RelayUrl, RelayVerdict
 from forenzo.core.relays.service.model import RefreshUpdate, ServiceStatus
 from forenzo.core.relays.service.runner import start_relay_service
 from forenzo.core.relays.service.settings import load_refresh_settings, save_refresh_settings
@@ -41,6 +40,8 @@ from forenzo.gui.relays.relay_list.delegate import RelayItemDelegate
 from forenzo.gui.relays.relay_list.model import RelayListModel
 from forenzo.gui.relays.relay_list.title import RelayListTitle
 from forenzo.gui.relays.settings_dialog import RefreshSettingsDialog
+from forenzo.gui.stores.model import StoreChange
+from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.theme.constants import HEADER_HEIGHT, LAYOUT_GAP
 from forenzo.gui.widgets.header_button import HeaderButton
 
@@ -54,9 +55,9 @@ class _RefreshBridge(QObject):
 
 
 class RelayPanel(QWidget):
-    def __init__(self, relay_index: RelayIndex) -> None:
+    def __init__(self, relays: RelayStore) -> None:
         super().__init__()
-        self._relay_index = relay_index
+        self._relays = relays
         self._token = CancelToken()
         self._service_running = False
         self._paused = False
@@ -94,7 +95,8 @@ class RelayPanel(QWidget):
         header.addStretch(1)
         header.addWidget(self._filter_box)
 
-        self._model = RelayListModel(self._relay_index, self.devicePixelRatioF(), self)
+        self._model = RelayListModel(self._relays, self.devicePixelRatioF(), self)
+        self._relays.changed.connect(self._show_relay_change)
         self._proxy = QSortFilterProxyModel(self)
         self._proxy.setSourceModel(self._model)
         self._proxy.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
@@ -192,15 +194,11 @@ class RelayPanel(QWidget):
         path = resolve_relay_database_path()
         try:
             if scope is ClearScope.ALL:
-                clear_relay_index(path, self._relay_index)
+                self._relays.clear_relay_records(path)
             else:
-                clear_pending_relay_index(path, self._relay_index)
+                self._relays.clear_pending_relay_records(path)
         except RelayDatabaseBusyError:
             _log.warning("relay directory is busy, %s skipped", scope.value)
-            return
-        self._model.reload_relay_urls()
-        self._selected_url = None
-        self._detail.setWidget(QWidget())
 
     def _show_clear_buttons(self) -> None:
         for button, scope, text in (
@@ -252,19 +250,14 @@ class RelayPanel(QWidget):
 
     def _flush_relay_records(self) -> None:
         records, self._pending_records = self._pending_records, {}
-        for record in records.values():
-            self._show_relay_verdict_change(self._relay_index.update_relay_record(record))
+        self._relays.apply_relay_records(records.values())
 
-    def _show_relay_verdict_change(self, change: RelayVerdictChange) -> None:
-        url = change.record.url
-        if change.previous is change.current:
-            self._model.refresh_relay_url(change.current, url)
-        else:
-            if change.previous is not None:
-                self._model.remove_relay_url(change.previous, url)
-            self._model.insert_relay_url(change.current, url)
-        if url == self._selected_url:
-            self._show_relay_card(change.current, url)
+    def _show_relay_change(self, change: StoreChange[RelayUrl]) -> None:
+        if change.cleared or change.removed:
+            self._selected_url = None
+            self._detail.setWidget(QWidget())
+        elif (url := self._selected_url) is not None and url in change.upserted and (verdict := self._relays.find_relay_verdict(url)) is not None:
+            self._show_relay_card(verdict, url)
 
     def _select_relay_row(self, current: QModelIndex) -> None:
         if not current.isValid():
@@ -277,6 +270,6 @@ class RelayPanel(QWidget):
         page = QWidget()
         page_layout = QVBoxLayout(page)
         page_layout.setContentsMargins(0, 0, 0, 0)
-        page_layout.addWidget(RelayCard(self._relay_index.select_relay_records_by_verdict(verdict)[url], verdict))
+        page_layout.addWidget(RelayCard(self._relays.select_relay_records_by_verdict(verdict)[url], verdict))
         page_layout.addStretch(1)
         self._detail.setWidget(page)

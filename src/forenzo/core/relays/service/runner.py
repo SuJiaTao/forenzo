@@ -60,12 +60,15 @@ async def run_relay_service(on_refresh_update: RefreshUpdateCallback, on_service
             state = pick_growth_state(settings, available)
             activity, config = pick_service_batch(records, settings, state, available - window_available, int(time.time()))
             on_service_status(ServiceStatus(state, activity, available, verdicts[RelayVerdict.PENDING], len(records)))
-            if config is None:
-                with contextlib.suppress(TimeoutError):
-                    async with asyncio.timeout(SERVICE_IDLE_S):
-                        await stopping.wait()
-            else:
-                await run_refresh_batch(config, records, writer, on_refresh_update, token)
+            if config is not None:
+                try:
+                    await run_refresh_batch(config, records, writer, on_refresh_update, token)
+                    continue
+                except ExceptionGroup:
+                    _log.exception("relay service batch failed, retrying after %.0f s", SERVICE_IDLE_S)
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(SERVICE_IDLE_S):
+                    await stopping.wait()
     _log.info("relay service stopped")
 
 

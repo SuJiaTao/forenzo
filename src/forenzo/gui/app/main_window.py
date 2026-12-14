@@ -22,6 +22,7 @@ from forenzo.gui.app.constants import (
 from forenzo.gui.app.log_panel.panel import LogPanel
 from forenzo.gui.events.panel import EventPanel
 from forenzo.gui.relays.panel import RelayPanel
+from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import LAYOUT_GAP
 from forenzo.gui.users.panel import UserPanel
@@ -34,10 +35,10 @@ class MainWindow(QMainWindow):
         available = self.screen().availableGeometry()
         self.resize(int(available.width() * WINDOW_SCREEN_FRACTION), int(available.height() * WINDOW_SCREEN_FRACTION))
         self.move(available.center() - self.rect().center())
-        relay_index = load_relay_index(resolve_relay_database_path(), build_default_usability_rules())
-        self._panel = RelayPanel(relay_index)
-        self._events = EventPanel(relay_index)
-        self._users = UserPanel(relay_index, UserStore(UserIndex()))
+        relays = RelayStore(load_relay_index(resolve_relay_database_path(), build_default_usability_rules()))
+        self._panel = RelayPanel(relays)
+        self._events = EventPanel(relays)
+        self._users = UserPanel(relays, UserStore(UserIndex()))
         tabs = QTabWidget()
         tabs.addTab(self._panel, RELAYS_TAB_TITLE)
         tabs.addTab(self._users, USERS_TAB_TITLE)
