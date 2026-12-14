@@ -4,7 +4,6 @@ from typing import cast
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from forenzo.core.relays.glyph import pick_relay_glyph
 from forenzo.core.relays.model import RelayUrl
 from forenzo.core.relays.summary import read_relay_name
 from forenzo.core.shared.keys import PubkeyHex
@@ -13,8 +12,7 @@ from forenzo.core.users.constants import USER_FILTER_CATEGORIES
 from forenzo.core.users.filter import build_unresolved_filter_fields, build_user_filter_fields
 from forenzo.core.users.model import UnresolvedAuthor
 from forenzo.gui.media.fetcher import MediaFetcher
-from forenzo.gui.relays.relay_list.format import format_relay_label
-from forenzo.gui.relays.relay_strip import RelayLabel
+from forenzo.gui.relays.relay_strip import RelayLabel, describe_relay_url
 from forenzo.gui.services.user_service import UserService
 from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.relays import RelayStore
@@ -124,9 +122,7 @@ class UserPanel(QWidget):
         return read_relay_name(record) if record is not None else None
 
     def _describe_relay(self, url: RelayUrl) -> RelayLabel:
-        name = self._find_relay_name(url)
-        label = format_relay_label(url)
-        return RelayLabel(f"{name}\n{label}" if name else label, pick_relay_glyph(name, url))
+        return describe_relay_url(self._relays, url)
 
     def _show_user_keys(self, *, reset: bool = False) -> None:
         query = parse_filter_query(self._filter_box.text(), USER_FILTER_CATEGORIES)

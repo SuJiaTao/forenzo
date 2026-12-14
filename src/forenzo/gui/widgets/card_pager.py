@@ -24,11 +24,22 @@ from forenzo.gui.widgets.constants import (
 class CardPager[K](QWidget):
     end_reached = Signal()
 
-    def __init__(self, build_card: Callable[[K], Card], min_card_width: int, *, extendable: bool = False) -> None:
+    def __init__(
+        self,
+        build_card: Callable[[K], Card],
+        min_card_width: int,
+        *,
+        max_columns: int | None = None,
+        card_alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignTop,
+        extendable: bool = False,
+    ) -> None:
         super().__init__()
         self._build_card = build_card
         self._min_card_width = min_card_width
+        self._max_columns = max_columns
+        self._card_alignment = card_alignment
         self._extendable = extendable
+        self._extending = False
         self._keys: list[K] = []
         self._page = 0
         self._cards: dict[K, Card] = {}
@@ -64,6 +75,10 @@ class CardPager[K](QWidget):
     def show_page_keys(self, keys: list[K], *, reset: bool = False) -> None:
         self._keys = keys
         self._page = 0 if reset else min(self._page, self._count_pages() - 1)
+        if self._extending and self._page < self._count_pages() - 1:
+            self._extending = False
+            self._show_page(self._page + 1)
+            return
         self._layout_timer.start()
 
     def find_page_card(self, key: K) -> Card | None:
@@ -91,6 +106,7 @@ class CardPager[K](QWidget):
         if self._page < self._count_pages() - 1:
             self._show_page(self._page + 1)
         else:
+            self._extending = True
             self.end_reached.emit()
 
     def _count_pages(self) -> int:
@@ -98,6 +114,8 @@ class CardPager[K](QWidget):
 
     def _lay_out_page_cards(self) -> None:
         columns = max(1, (self._scroll.viewport().width() + CARD_SPACING) // (self._min_card_width + CARD_SPACING))
+        if self._max_columns is not None:
+            columns = min(columns, self._max_columns)
         start = self._page * CARD_PAGE_SIZE
         page_keys = self._keys[start : start + CARD_PAGE_SIZE]
         for key in set(self._cards) - set(page_keys):
@@ -114,7 +132,7 @@ class CardPager[K](QWidget):
                     continue
                 card = self._cards[key] = self._build_card(key)
                 built += 1
-            self._grid.addWidget(card, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
+            self._grid.addWidget(card, index // columns, index % columns, self._card_alignment)
         for column in range(self._grid.columnCount()):
             self._grid.setColumnStretch(column, 1 if column < columns else 0)
         # NOTE: settle nested layout requests now, so new cards are never painted half laid out.
