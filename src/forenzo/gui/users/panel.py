@@ -1,26 +1,18 @@
 import logging
-import secrets
-import time
 from collections.abc import Iterable
-from concurrent.futures import Future
 from typing import override
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from forenzo.core.relays.glyph import pick_relay_glyph
-from forenzo.core.relays.model import RelayTrait, RelayUrl, RelayVerdict
+from forenzo.core.relays.model import RelayUrl
 from forenzo.core.relays.summary import read_relay_name
-from forenzo.core.relays.usability import collect_relay_traits
-from forenzo.core.sampler.constants import MAX_FOLLOWUP_RELAYS
-from forenzo.core.sampler.model import Sighting
-from forenzo.core.sampler.sample import build_default_sampler_config, start_relay_sampling
-from forenzo.core.sampler.strategies import build_user_sample_strategy
-from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.media.fetcher import MediaFetcher
 from forenzo.gui.relays.relay_list.format import format_relay_label
 from forenzo.gui.relays.relay_strip import RelayLabel
+from forenzo.gui.services.user_discovery import UserDiscovery
 from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
@@ -33,30 +25,23 @@ from forenzo.gui.widgets.header_button import HeaderButton
 _log = logging.getLogger(__name__)
 
 
-class _SamplerBridge(QObject):
-    sighted = Signal(object)
-    finished = Signal(object)
-
-
 class UserPanel(QWidget):
-    def __init__(self, relays: RelayStore, users: UserStore) -> None:
+    def __init__(self, relays: RelayStore, users: UserStore, discovery: UserDiscovery) -> None:
         super().__init__()
         self._relays = relays
-        self._token = CancelToken()
         self._users = users
         self._users.changed.connect(self._show_user_change)
+        self._discovery = discovery
+        self._discovery.state_changed.connect(self._show_discovery_state)
         self._cards: dict[str, UserCard] = {}
         self._media_fetcher = MediaFetcher(self)
-        self._bridge = _SamplerBridge(self)
-        self._bridge.sighted.connect(self._show_user_sighting)
-        self._bridge.finished.connect(self._finish_user_sampling)
         self._layout_timer = QTimer(self)
         self._layout_timer.setSingleShot(True)
         self._layout_timer.setInterval(LAYOUT_DELAY_MS)
         self._layout_timer.timeout.connect(self._lay_out_user_cards)
 
         self._collect_button = HeaderButton(COLLECT_BUTTON_TEXT)
-        self._collect_button.clicked.connect(self._start_user_sampling)
+        self._collect_button.clicked.connect(self._discovery.start_user_discovery)
         self._clear_button = HeaderButton(CLEAR_BUTTON_TEXT)
         self._clear_button.clicked.connect(self._clear_user_cards)
         header = QHBoxLayout()
@@ -84,38 +69,15 @@ class UserPanel(QWidget):
         layout.addLayout(header)
         layout.addWidget(self._scroll, 1)
 
-    def shutdown_user_panel(self) -> None:
-        self._token.request_hard_cancel()
-
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._layout_timer.start()
 
-    def _start_user_sampling(self) -> None:
-        available = self._relays.select_relay_records_by_verdict(RelayVerdict.AVAILABLE)
-        urls = list(available)
-        indexers = [url for url, record in available.items() if RelayTrait.INDEXER in collect_relay_traits(record)]
-        for shuffled in (urls, indexers):
-            secrets.SystemRandom().shuffle(shuffled)
-        self._set_sampling_controls(running=True)
-        self._token = CancelToken()
-        config = build_default_sampler_config()
-        strategy = build_user_sample_strategy(config.crawl, tuple(indexers[:MAX_FOLLOWUP_RELAYS]))
-        future = start_relay_sampling(urls, config, strategy, self._users.snapshot_user_keys(), self._bridge.sighted.emit, self._token)
-        future.add_done_callback(self._bridge.finished.emit)
-
-    def _finish_user_sampling(self, future: Future[None]) -> None:
-        if (error := future.exception()) is not None:
-            _log.error("user sampling failed", exc_info=error)
-        self._set_sampling_controls(running=False)
-
-    def _set_sampling_controls(self, *, running: bool) -> None:
+    def _show_discovery_state(self) -> None:
+        running = self._discovery.is_running
         self._collect_button.setEnabled(not running)
         self._clear_button.setEnabled(not running)
-
-    def _show_user_sighting(self, sighting: Sighting) -> None:
-        self._users.apply_user_sightings((sighting,), time.time())
 
     def _show_user_change(self, change: StoreChange[str]) -> None:
         if change.cleared:

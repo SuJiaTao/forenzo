@@ -1,18 +1,13 @@
 import logging
-from concurrent.futures import Future
 from functools import partial
 
-from PySide6.QtCore import QModelIndex, QObject, QSize, QSortFilterProxyModel, Qt, QTimer, Signal
+from PySide6.QtCore import QModelIndex, QSize, QSortFilterProxyModel, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QListView, QMessageBox, QScrollArea, QSplitter, QVBoxLayout, QWidget
 
-from forenzo.core.relays.model import NodeFetched, NodeStarted, RelayRecord, RelayUrl, RelayVerdict
-from forenzo.core.relays.service.model import RefreshUpdate, ServiceStatus
-from forenzo.core.relays.service.runner import start_relay_service
+from forenzo.core.relays.model import RelayUrl, RelayVerdict
+from forenzo.core.relays.service.model import ServiceStatus
 from forenzo.core.relays.service.settings import load_refresh_settings, save_refresh_settings
-from forenzo.core.relays.store.lease import RelayDatabaseBusyError
-from forenzo.core.relays.store.paths import resolve_relay_database_path
 from forenzo.core.settings.store import resolve_settings_database_path
-from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.relays.constants import (
     CLEAR_ALL_BUTTON_TEXT,
     CLEAR_DIALOG_TEXT,
@@ -31,7 +26,6 @@ from forenzo.gui.relays.constants import (
     SERVICE_STATUS_FORMAT,
     SETTINGS_BUTTON_TEXT,
     STARTING_STATUS_TEXT,
-    UPDATE_FLUSH_INTERVAL_MS,
 )
 from forenzo.gui.relays.model import ClearScope
 from forenzo.gui.relays.relay_card import RelayCard
@@ -40,6 +34,7 @@ from forenzo.gui.relays.relay_list.delegate import RelayItemDelegate
 from forenzo.gui.relays.relay_list.model import RelayListModel
 from forenzo.gui.relays.relay_list.title import RelayListTitle
 from forenzo.gui.relays.settings_dialog import RefreshSettingsDialog
+from forenzo.gui.services.relay_service import RelayServiceController
 from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.theme.constants import HEADER_HEIGHT, LAYOUT_GAP
@@ -48,32 +43,18 @@ from forenzo.gui.widgets.header_button import HeaderButton
 _log = logging.getLogger(__name__)
 
 
-class _RefreshBridge(QObject):
-    updated = Signal(object)
-    status = Signal(object)
-    finished = Signal(object)
-
-
 class RelayPanel(QWidget):
-    def __init__(self, relays: RelayStore) -> None:
+    def __init__(self, relays: RelayStore, service: RelayServiceController) -> None:
         super().__init__()
         self._relays = relays
-        self._token = CancelToken()
-        self._service_running = False
-        self._paused = False
-        self._queued_clear: ClearScope | None = None
-        self._pending_records: dict[RelayUrl, RelayRecord] = {}
-        self._flush_timer = QTimer(self)
-        self._flush_timer.setSingleShot(True)
-        self._flush_timer.setInterval(UPDATE_FLUSH_INTERVAL_MS)
-        self._flush_timer.timeout.connect(self._flush_relay_records)
-        self._bridge = _RefreshBridge(self)
-        self._bridge.updated.connect(self._apply_refresh_update)
-        self._bridge.status.connect(self._show_service_status)
-        self._bridge.finished.connect(self._finish_relay_service)
+        self._service = service
+        self._service.state_changed.connect(self._show_service_state)
+        self._service.status_reported.connect(self._show_service_status)
+        self._service.relay_started.connect(self._mark_relay_processing)
+        self._service.relay_fetched.connect(self._unmark_relay_processing)
 
         self._pause_button = HeaderButton(PAUSE_BUTTON_TEXT)
-        self._pause_button.clicked.connect(self._toggle_relay_service_pause)
+        self._pause_button.clicked.connect(self._service.toggle_relay_service_pause)
         self._settings_button = HeaderButton(SETTINGS_BUTTON_TEXT)
         self._settings_button.clicked.connect(self._edit_refresh_settings)
         self._clear_pending_button = HeaderButton(CLEAR_PENDING_BUTTON_TEXT)
@@ -134,79 +115,20 @@ class RelayPanel(QWidget):
         layout.setSpacing(LAYOUT_GAP)
         layout.addLayout(header)
         layout.addWidget(split, 1)
-        self._start_relay_service()
-
-    def shutdown_relay_panel(self) -> None:
-        self._paused = True
-        self._token.request_hard_cancel()
-
-    def _start_relay_service(self) -> None:
-        self._set_service_controls(running=True)
-        self._token = CancelToken()
-        future = start_relay_service(self._bridge.updated.emit, self._bridge.status.emit, self._token)
-        future.add_done_callback(self._bridge.finished.emit)
-
-    def _toggle_relay_service_pause(self) -> None:
-        if not self._service_running:
-            self._paused = False
-            self._start_relay_service()
-            return
-        self._paused = True
-        self._stop_relay_service()
-
-    def _stop_relay_service(self) -> None:
-        if self._token.is_soft_cancel_requested:
-            self._token.request_hard_cancel()
-            return
-        self._token.request_soft_cancel()
-        self._pause_button.setText(FORCE_STOP_BUTTON_TEXT)
-        self._status_label.setText(PAUSING_STATUS_TEXT)
-
-    def _finish_relay_service(self, future: Future[None]) -> None:
-        self._flush_timer.stop()
-        self._flush_relay_records()
-        self._model.clear_relay_processing()
-        self._sweep_timer.stop()
-        if (error := future.exception()) is not None:
-            _log.error("relay service failed", exc_info=error)
-            self._paused = True
-        self._set_service_controls(running=False)
-        if (scope := self._queued_clear) is not None:
-            self._queued_clear = None
-            self._run_relay_index_clear(scope)
-        self._show_clear_buttons()
-        if not self._paused:
-            self._start_relay_service()
 
     def _request_relay_index_clear(self, scope: ClearScope) -> None:
         if scope is ClearScope.ALL and QMessageBox.question(self, CLEAR_DIALOG_TITLE, CLEAR_DIALOG_TEXT) != QMessageBox.StandardButton.Yes:
             return
-        if not self._service_running:
-            self._run_relay_index_clear(scope)
-            return
-        self._queued_clear = ClearScope.ALL if ClearScope.ALL in (scope, self._queued_clear) else scope
-        _log.info("%s queued until the relay service stops", self._queued_clear.value)
-        if not self._token.is_soft_cancel_requested:
-            self._stop_relay_service()
-        self._show_clear_buttons()
-
-    def _run_relay_index_clear(self, scope: ClearScope) -> None:
-        path = resolve_relay_database_path()
-        try:
-            if scope is ClearScope.ALL:
-                self._relays.clear_relay_records(path)
-            else:
-                self._relays.clear_pending_relay_records(path)
-        except RelayDatabaseBusyError:
-            _log.warning("relay directory is busy, %s skipped", scope.value)
+        self._service.request_relay_index_clear(scope)
 
     def _show_clear_buttons(self) -> None:
+        queued = self._service.queued_clear
         for button, scope, text in (
             (self._clear_pending_button, ClearScope.PENDING, CLEAR_PENDING_BUTTON_TEXT),
             (self._clear_all_button, ClearScope.ALL, CLEAR_ALL_BUTTON_TEXT),
         ):
-            button.setText(QUEUED_BUTTON_FORMAT.format(text=text) if self._queued_clear is scope else text)
-            button.setEnabled(self._queued_clear is None or (scope is ClearScope.ALL and self._queued_clear is ClearScope.PENDING))
+            button.setText(QUEUED_BUTTON_FORMAT.format(text=text) if queued is scope else text)
+            button.setEnabled(queued is None or (scope is ClearScope.ALL and queued is ClearScope.PENDING))
 
     def _edit_refresh_settings(self) -> None:
         path = resolve_settings_database_path()
@@ -214,14 +136,16 @@ class RelayPanel(QWidget):
         if dialog.exec():
             save_refresh_settings(path, dialog.read_refresh_settings())
 
-    def _set_service_controls(self, *, running: bool) -> None:
-        self._service_running = running
-        self._pause_button.setText(PAUSE_BUTTON_TEXT if running else RESUME_BUTTON_TEXT)
-        self._status_label.setText(STARTING_STATUS_TEXT if running else PAUSED_STATUS_TEXT)
+    def _show_service_state(self) -> None:
+        running, stopping = self._service.is_running, self._service.is_stopping
+        if not running:
+            self._model.clear_relay_processing()
+            self._update_sweep_timer()
+        self._pause_button.setText(FORCE_STOP_BUTTON_TEXT if stopping else PAUSE_BUTTON_TEXT if running else RESUME_BUTTON_TEXT)
+        self._status_label.setText(PAUSING_STATUS_TEXT if stopping else STARTING_STATUS_TEXT if running else PAUSED_STATUS_TEXT)
+        self._show_clear_buttons()
 
     def _show_service_status(self, status: ServiceStatus) -> None:
-        if self._token.is_soft_cancel_requested:
-            return
         self._status_label.setText(
             SERVICE_STATUS_FORMAT.format(
                 state=GROWTH_STATE_TITLES[status.state],
@@ -232,25 +156,17 @@ class RelayPanel(QWidget):
             )
         )
 
-    def _apply_refresh_update(self, update: RefreshUpdate) -> None:
-        if update.record is not None:
-            self._pending_records[update.record.url] = update.record
-            if not self._flush_timer.isActive():
-                self._flush_timer.start()
-        match update.event:
-            case NodeStarted():
-                self._model.mark_relay_processing(update.event.url)
-            case NodeFetched():
-                self._flush_relay_records()
-                self._model.unmark_relay_processing(update.event.url)
-            case _:
-                pass
+    def _mark_relay_processing(self, url: RelayUrl) -> None:
+        self._model.mark_relay_processing(url)
+        self._update_sweep_timer()
+
+    def _unmark_relay_processing(self, url: RelayUrl) -> None:
+        self._model.unmark_relay_processing(url)
+        self._update_sweep_timer()
+
+    def _update_sweep_timer(self) -> None:
         if self._model.has_processing_relays != self._sweep_timer.isActive():
             self._sweep_timer.start() if self._model.has_processing_relays else self._sweep_timer.stop()
-
-    def _flush_relay_records(self) -> None:
-        records, self._pending_records = self._pending_records, {}
-        self._relays.apply_relay_records(records.values())
 
     def _show_relay_change(self, change: StoreChange[RelayUrl]) -> None:
         if change.cleared or change.removed:

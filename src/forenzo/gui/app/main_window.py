@@ -22,6 +22,8 @@ from forenzo.gui.app.constants import (
 from forenzo.gui.app.log_panel.panel import LogPanel
 from forenzo.gui.events.panel import EventPanel
 from forenzo.gui.relays.panel import RelayPanel
+from forenzo.gui.services.relay_service import RelayServiceController
+from forenzo.gui.services.user_discovery import UserDiscovery
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import LAYOUT_GAP
@@ -36,9 +38,12 @@ class MainWindow(QMainWindow):
         self.resize(int(available.width() * WINDOW_SCREEN_FRACTION), int(available.height() * WINDOW_SCREEN_FRACTION))
         self.move(available.center() - self.rect().center())
         relays = RelayStore(load_relay_index(resolve_relay_database_path(), build_default_usability_rules()))
-        self._panel = RelayPanel(relays)
+        users = UserStore(UserIndex())
+        self._relay_service = RelayServiceController(relays)
+        self._user_discovery = UserDiscovery(relays, users)
+        self._panel = RelayPanel(relays, self._relay_service)
         self._events = EventPanel(relays)
-        self._users = UserPanel(relays, UserStore(UserIndex()))
+        self._users = UserPanel(relays, users, self._user_discovery)
         tabs = QTabWidget()
         tabs.addTab(self._panel, RELAYS_TAB_TITLE)
         tabs.addTab(self._users, USERS_TAB_TITLE)
@@ -53,6 +58,7 @@ class MainWindow(QMainWindow):
         split.setHandleWidth(LAYOUT_GAP)
         split.setContentsMargins(LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP)
         self.setCentralWidget(split)
+        self._relay_service.start_relay_service()
 
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:
@@ -61,9 +67,9 @@ class MainWindow(QMainWindow):
 
     @override
     def closeEvent(self, event: QCloseEvent) -> None:
-        self._panel.shutdown_relay_panel()
+        self._relay_service.shutdown_relay_service()
         self._events.shutdown_event_panel()
-        self._users.shutdown_user_panel()
+        self._user_discovery.shutdown_user_discovery()
         for name in DISPLAYED_LOGGER_NAMES:
             self._log.detach(logging.getLogger(name))
         super().closeEvent(event)
