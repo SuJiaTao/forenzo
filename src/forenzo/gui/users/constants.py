@@ -6,3 +6,4 @@ BRIDGED_LABEL: Final = "bridged"
 JSON_BLOCK_SEPARATOR: Final = "\n\n"
 UNRESOLVED_LABEL: Final = "unresolved"
 UNRESOLVED_AUTHOR_LIMIT: Final = 64
+USER_COUNT_FORMAT: Final = "{users} users · {unresolved} unresolved"

@@ -4,7 +4,7 @@ from typing import cast, override
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QResizeEvent
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from forenzo.core.relays.glyph import pick_relay_glyph
 from forenzo.core.relays.model import RelayUrl
@@ -19,7 +19,7 @@ from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import CARD_SPACING, LAYOUT_GAP
-from forenzo.gui.users.constants import LAYOUT_DELAY_MS, UNRESOLVED_AUTHOR_LIMIT, USER_CARD_MIN_WIDTH
+from forenzo.gui.users.constants import LAYOUT_DELAY_MS, UNRESOLVED_AUTHOR_LIMIT, USER_CARD_MIN_WIDTH, USER_COUNT_FORMAT
 from forenzo.gui.users.unresolved_card import UnresolvedCard
 from forenzo.gui.users.user_card import UserCard
 from forenzo.gui.widgets.constants import CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
@@ -49,10 +49,13 @@ class UserPanel(QWidget):
         self._collect_button.clicked.connect(self._service.request_more_users)
         self._clear_button = HeaderButton(CLEAR_BUTTON_TEXT)
         self._clear_button.clicked.connect(self._service.clear_user_records)
+        self._count_label = QLabel()
+        self._count_label.setTextFormat(Qt.TextFormat.PlainText)
         header = QHBoxLayout()
         header.setSpacing(LAYOUT_GAP)
         header.addWidget(self._collect_button)
         header.addWidget(self._clear_button)
+        header.addWidget(self._count_label)
         header.addStretch(1)
 
         cards = QWidget()
@@ -116,9 +119,11 @@ class UserPanel(QWidget):
         columns = max(1, (self._scroll.viewport().width() + CARD_SPACING) // (USER_CARD_MIN_WIDTH + CARD_SPACING))
         for card in (*self._cards.values(), *self._unresolved_cards.values()):
             self._grid.removeWidget(card)
-        users = [self._cards[record.pubkey] for record in self._users.list_users_by_last_seen()]
-        for index, card in enumerate([*users, *reversed(self._unresolved_cards.values())]):
+        records = self._users.list_user_records()
+        users = [self._cards[record.pubkey] for record in records]
+        for index, card in enumerate([*users, *self._unresolved_cards.values()]):
             self._grid.addWidget(card, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
+        self._count_label.setText(USER_COUNT_FORMAT.format(users=len(records), unresolved=len(self._unresolved_cards)))
         for column in range(self._grid.columnCount()):
             self._grid.setColumnStretch(column, 1 if column < columns else 0)
 

@@ -22,8 +22,8 @@ class UserStore(QObject):
     def find_user_record(self, pubkey: PubkeyHex) -> UserRecord | None:
         return self._index.find_user_record(pubkey)
 
-    def list_users_by_last_seen(self) -> list[UserRecord]:
-        return self._index.list_users_by_last_seen()
+    def list_user_records(self) -> list[UserRecord]:
+        return self._index.list_user_records()
 
     def apply_user_sightings(self, sightings: Iterable[Sighting], now: float) -> None:
         records = (self._index.record_user_sighting(sighting, now) for sighting in sightings)

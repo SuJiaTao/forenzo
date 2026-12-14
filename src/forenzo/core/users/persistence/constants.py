@@ -22,5 +22,5 @@ MIGRATIONS: Final = {
 
 REPLACE_USER_SQL: Final = "INSERT OR REPLACE INTO users VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 EVICT_USERS_SQL: Final = "DELETE FROM users WHERE pubkey NOT IN (SELECT pubkey FROM users ORDER BY last_seen DESC LIMIT ?)"
-SELECT_USERS_SQL: Final = "SELECT * FROM users ORDER BY last_seen DESC LIMIT ?"
+SELECT_USERS_SQL: Final = "SELECT * FROM (SELECT * FROM users ORDER BY last_seen DESC LIMIT ?) ORDER BY first_seen"
 DELETE_USERS_SQL: Final = "DELETE FROM users"

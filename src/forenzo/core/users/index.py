@@ -39,8 +39,8 @@ class UserIndex:
         record.sighting_count += 1
         return record
 
-    def list_users_by_last_seen(self) -> list[UserRecord]:
-        return sorted(self._records.values(), key=lambda record: record.last_seen, reverse=True)
+    def list_user_records(self) -> list[UserRecord]:
+        return list(self._records.values())
 
     def clear_user_index(self) -> None:
         self._records.clear()

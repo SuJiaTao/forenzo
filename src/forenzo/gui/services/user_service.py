@@ -110,7 +110,7 @@ class UserService(QObject):
             self.request_more_users()
 
     def _save_user_records(self) -> None:
-        records = [record for record in self._users.list_users_by_last_seen() if record.last_seen >= self._started_at]
+        records = [record for record in self._users.list_user_records() if record.last_seen >= self._started_at]
         try:
             with open_user_database(self._database_path) as database:
                 database.save_user_records(records)
