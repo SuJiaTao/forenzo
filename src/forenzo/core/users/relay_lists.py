@@ -1,4 +1,4 @@
-from forenzo.core.content.parse import parse_event_view
+from forenzo.core.events.parse import parse_event_view
 from forenzo.core.relays.crawler.constants import LIST_TAG_NAMES
 from forenzo.core.relays.crawler.url import normalize_relay_url
 from forenzo.core.relays.model import ListKind, RelayUrl

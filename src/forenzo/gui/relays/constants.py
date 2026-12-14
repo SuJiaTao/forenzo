@@ -76,3 +76,4 @@ FILTER_BOX_WIDTH: Final = 300
 UPDATE_FLUSH_INTERVAL_MS: Final = 100
 VERDICT_TITLES: Final = {RelayVerdict.PENDING: "Pending", RelayVerdict.AVAILABLE: "Available", RelayVerdict.UNUSABLE: "Unusable"}
 OLDEST_FIRST_VERDICTS: Final = frozenset({RelayVerdict.PENDING})
+RELAY_STRIP_ICON_SIZE: Final = 20

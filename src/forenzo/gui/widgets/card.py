@@ -7,8 +7,8 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from forenzo.gui.media.image import find_cover_source_rect
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, CARD_OBJECT_NAME, CARD_PADDING, LAYOUT_GAP
-from forenzo.gui.ui.constants import BANNER_HEIGHT, CARD_ICON_SIZE
-from forenzo.gui.ui.title_block import TitleBlock
+from forenzo.gui.widgets.constants import BANNER_HEIGHT, CARD_ICON_SIZE
+from forenzo.gui.widgets.title_block import TitleBlock
 
 
 class Card(QFrame):

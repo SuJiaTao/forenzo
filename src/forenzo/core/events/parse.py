@@ -1,8 +1,8 @@
 import json
 from typing import cast
 
-from forenzo.core.content.constants import CLIENT_NAME_MAX_LENGTH, MEDIA_URL_PATTERN, QUOTE_URI_PREFIXES
-from forenzo.core.content.model import EventView, PostType
+from forenzo.core.events.constants import CLIENT_NAME_MAX_LENGTH, MEDIA_URL_PATTERN, QUOTE_URI_PREFIXES
+from forenzo.core.events.model import EventView, PostType
 
 
 def parse_event_view(raw_json: str) -> EventView:

@@ -4,24 +4,24 @@ from typing import cast
 
 from PySide6.QtGui import QColor
 
-from forenzo.core.content.format import format_event_age, format_event_json, format_npub, format_short_npub
-from forenzo.core.content.parse import parse_event_view
+from forenzo.core.events.format import format_event_age, format_event_json, format_npub, format_short_npub
+from forenzo.core.events.parse import parse_event_view
 from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.core.media.palette import pick_dominant_color
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.profile import is_bridged_profile, read_display_name, read_profile_media_urls, read_profile_summary
-from forenzo.core.users.relays import read_relay_list_urls
+from forenzo.core.users.relay_lists import read_relay_list_urls
 from forenzo.gui.identicon.label import build_identicon_label, show_avatar_image
 from forenzo.gui.media.fetch_button import MediaFetchButton
 from forenzo.gui.media.fetcher import MediaFetcher, MediaImageResults
 from forenzo.gui.media.image import pick_worst_media_result, read_image_pixels
-from forenzo.gui.ui.card import Card
-from forenzo.gui.ui.constants import TITLE_SEPARATOR
-from forenzo.gui.ui.json_switch_view import JsonSwitchView
-from forenzo.gui.ui.relay_strip import RelayDescriber, RelayStrip
-from forenzo.gui.ui.title_block import TitleBlock
+from forenzo.gui.relays.relay_strip import RelayDescriber, RelayStrip
 from forenzo.gui.users.constants import BRIDGED_LABEL, JSON_BLOCK_SEPARATOR
 from forenzo.gui.users.profile_view import ProfileFieldsView
+from forenzo.gui.widgets.card import Card
+from forenzo.gui.widgets.constants import TITLE_SEPARATOR
+from forenzo.gui.widgets.json_switch_view import JsonSwitchView
+from forenzo.gui.widgets.title_block import TitleBlock
 
 
 class UserCard(Card):

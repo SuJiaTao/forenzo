@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QApplication
 
 from forenzo.core.logs.configure import configure_logging
 from forenzo.core.network.host import shutdown_network_host, start_network_host
-from forenzo.gui.host.host_window import MainWindow
+from forenzo.gui.app.main_window import MainWindow
 from forenzo.gui.theme.current import install_theme
 from forenzo.gui.theme.style_sheet import build_app_style_sheet
 from forenzo.gui.theme.themes import LIGHT_THEME

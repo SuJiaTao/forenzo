@@ -2,10 +2,10 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from forenzo.core.relays.model import RelayUrl
 from forenzo.core.users.model import ProfileSummary
+from forenzo.gui.relays.relay_strip import RelayDescriber, RelayStrip
 from forenzo.gui.theme.constants import LAYOUT_GAP
-from forenzo.gui.ui.field_table import FieldTable
-from forenzo.gui.ui.relay_strip import RelayDescriber, RelayStrip
-from forenzo.gui.ui.wrapping_text_view import WrappingTextView
+from forenzo.gui.widgets.field_table import FieldTable
+from forenzo.gui.widgets.wrapping_text_view import WrappingTextView
 
 
 class ProfileFieldsView(QWidget):

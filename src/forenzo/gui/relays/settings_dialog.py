@@ -27,7 +27,7 @@ from forenzo.gui.relays.constants import (
 )
 from forenzo.gui.relays.model import SettingField
 from forenzo.gui.theme.constants import CARD_OBJECT_NAME, CARD_PADDING, CARD_SPACING, LAYOUT_GAP
-from forenzo.gui.ui.flow_layout import FlowLayout
+from forenzo.gui.widgets.flow_layout import FlowLayout
 
 
 class RefreshSettingsDialog(QDialog):

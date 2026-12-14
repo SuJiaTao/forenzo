@@ -21,14 +21,14 @@ from forenzo.core.sampler.strategies import build_user_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
 from forenzo.gui.media.fetcher import MediaFetcher
 from forenzo.gui.relays.relay_list.format import format_relay_label
+from forenzo.gui.relays.relay_strip import RelayLabel
 from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import CARD_SPACING, LAYOUT_GAP
-from forenzo.gui.ui.constants import CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
-from forenzo.gui.ui.header_button import HeaderButton
-from forenzo.gui.ui.relay_strip import RelayLabel
 from forenzo.gui.users.constants import LAYOUT_DELAY_MS, USER_CARD_MIN_WIDTH
 from forenzo.gui.users.user_card import UserCard
+from forenzo.gui.widgets.constants import CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
+from forenzo.gui.widgets.header_button import HeaderButton
 
 _log = logging.getLogger(__name__)
 

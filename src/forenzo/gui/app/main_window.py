@@ -10,8 +10,7 @@ from forenzo.core.relays.index import load_relay_index
 from forenzo.core.relays.store.paths import resolve_relay_database_path
 from forenzo.core.relays.usability import build_default_usability_rules
 from forenzo.core.users.index import UserIndex
-from forenzo.gui.events.panel import EventPanel
-from forenzo.gui.host.constants import (
+from forenzo.gui.app.constants import (
     EVENTS_TAB_TITLE,
     LOG_MAX_HEIGHT_FRACTION,
     MAIN_SPLITTER_SIZES,
@@ -20,7 +19,8 @@ from forenzo.gui.host.constants import (
     WINDOW_SCREEN_FRACTION,
     WINDOW_TITLE,
 )
-from forenzo.gui.host.log_panel.panel import LogPanel
+from forenzo.gui.app.log_panel.panel import LogPanel
+from forenzo.gui.events.panel import EventPanel
 from forenzo.gui.relays.panel import RelayPanel
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import LAYOUT_GAP

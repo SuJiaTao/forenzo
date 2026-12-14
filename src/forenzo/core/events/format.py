@@ -2,7 +2,7 @@ import json
 
 import nostr_sdk as ns
 
-from forenzo.core.content.constants import AGE_UNITS, ELLIPSIS, JSON_INDENT, NPUB_HEAD_LENGTH, NPUB_TAIL_LENGTH
+from forenzo.core.events.constants import AGE_UNITS, ELLIPSIS, JSON_INDENT, NPUB_HEAD_LENGTH, NPUB_TAIL_LENGTH
 
 
 def format_npub(author: bytes) -> str:

@@ -2,7 +2,7 @@ from functools import partial
 
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
-from forenzo.core.content.format import format_event_json
+from forenzo.core.events.format import format_event_json
 from forenzo.core.relays.glyph import pick_relay_glyph
 from forenzo.core.relays.model import RelayRecord, RelayVerdict
 from forenzo.core.relays.summary import read_relay_summary
@@ -10,10 +10,10 @@ from forenzo.gui.identicon.label import build_icon_label
 from forenzo.gui.relays.relay_icon import render_relay_icon_image
 from forenzo.gui.relays.relay_list.format import format_relay_label
 from forenzo.gui.theme.constants import LAYOUT_GAP
-from forenzo.gui.ui.card import Card
-from forenzo.gui.ui.field_table import FieldTable
-from forenzo.gui.ui.json_switch_view import JsonSwitchView
-from forenzo.gui.ui.title_block import TitleBlock
+from forenzo.gui.widgets.card import Card
+from forenzo.gui.widgets.field_table import FieldTable
+from forenzo.gui.widgets.json_switch_view import JsonSwitchView
+from forenzo.gui.widgets.title_block import TitleBlock
 
 
 class RelayCard(Card):

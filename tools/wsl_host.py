@@ -48,7 +48,7 @@ if [ "$2" = xcb ]; then
 fi
 export UV_PROJECT_ENVIRONMENT="{_LINUX_VENV}"
 uv sync --project "$project"
-exec uv run --project "$project" python -m forenzo.gui.host
+exec uv run --project "$project" python -m forenzo.gui.app
 """
 
 _log = logging.getLogger(__name__)

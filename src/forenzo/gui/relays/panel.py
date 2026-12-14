@@ -42,7 +42,7 @@ from forenzo.gui.relays.relay_list.model import RelayListModel
 from forenzo.gui.relays.relay_list.title import RelayListTitle
 from forenzo.gui.relays.settings_dialog import RefreshSettingsDialog
 from forenzo.gui.theme.constants import HEADER_HEIGHT, LAYOUT_GAP
-from forenzo.gui.ui.header_button import HeaderButton
+from forenzo.gui.widgets.header_button import HeaderButton
 
 _log = logging.getLogger(__name__)
 

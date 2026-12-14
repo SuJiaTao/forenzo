@@ -3,10 +3,10 @@ from dataclasses import dataclass
 
 from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
 from forenzo.core.relays.model import RelayUrl
+from forenzo.gui.identicon.grid import IdenticonGrid
 from forenzo.gui.identicon.paint import render_glyph_identicon_image
+from forenzo.gui.relays.constants import RELAY_STRIP_ICON_SIZE
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS
-from forenzo.gui.ui.constants import RELAY_STRIP_ICON_SIZE
-from forenzo.gui.ui.identicon_grid import IdenticonGrid
 
 
 @dataclass(frozen=True, slots=True)

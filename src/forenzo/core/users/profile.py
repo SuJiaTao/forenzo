@@ -1,7 +1,7 @@
 import json
 from typing import cast
 
-from forenzo.core.content.format import format_short_npub
+from forenzo.core.events.format import format_short_npub
 from forenzo.core.media.url import is_fetchable_media_url
 from forenzo.core.shared.text import sanitize_display_text, sanitize_inline_text
 from forenzo.core.users.constants import (

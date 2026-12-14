@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QFontDatabase, QTextCharFormat, QTextCursor, Q
 from PySide6.QtWidgets import QPlainTextEdit
 
 from forenzo.core.logs.format import EscapingLogFormatter
-from forenzo.gui.host.log_panel.constants import MAX_LINES
+from forenzo.gui.app.log_panel.constants import MAX_LINES
 from forenzo.gui.theme.current import current_theme
 
 

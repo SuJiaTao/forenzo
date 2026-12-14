@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QWidget
 
 from forenzo.gui.theme.constants import CARD_PADDING, FIELD_TABLE_OBJECT_NAME, LAYOUT_GAP, NAME_COLOR_STYLE
 from forenzo.gui.theme.current import current_theme
-from forenzo.gui.ui.wrapping_text_view import WrappingTextView
+from forenzo.gui.widgets.wrapping_text_view import WrappingTextView
 
 
 class FieldTable(QFrame):
