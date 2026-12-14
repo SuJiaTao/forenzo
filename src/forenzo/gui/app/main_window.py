@@ -61,6 +61,7 @@ class MainWindow(QMainWindow):
         split.setContentsMargins(LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP, LAYOUT_GAP)
         self.setCentralWidget(split)
         self._relay_service.start_relay_service()
+        self._user_service.start_user_service()
 
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:

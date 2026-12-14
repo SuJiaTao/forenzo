@@ -81,9 +81,7 @@ class UserPanel(QWidget):
         self._layout_timer.start()
 
     def _show_discovery_state(self) -> None:
-        running = self._service.is_running
-        self._collect_button.setEnabled(not running)
-        self._clear_button.setEnabled(not running)
+        self._clear_button.setEnabled(not self._service.is_running)
 
     def _show_user_change(self, change: StoreChange[PubkeyHex]) -> None:
         if change.cleared:
