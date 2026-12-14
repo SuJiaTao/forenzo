@@ -23,7 +23,7 @@ from forenzo.gui.app.log_panel.panel import LogPanel
 from forenzo.gui.events.panel import EventPanel
 from forenzo.gui.relays.panel import RelayPanel
 from forenzo.gui.services.relay_service import RelayServiceController
-from forenzo.gui.services.user_discovery import UserDiscovery
+from forenzo.gui.services.user_service import UserService
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import LAYOUT_GAP
@@ -40,10 +40,10 @@ class MainWindow(QMainWindow):
         relays = RelayStore(load_relay_index(resolve_relay_database_path(), build_default_usability_rules()))
         users = UserStore(UserIndex())
         self._relay_service = RelayServiceController(relays)
-        self._user_discovery = UserDiscovery(relays, users)
+        self._user_service = UserService(relays, users)
         self._panel = RelayPanel(relays, self._relay_service)
         self._events = EventPanel(relays)
-        self._users = UserPanel(relays, users, self._user_discovery)
+        self._users = UserPanel(relays, users, self._user_service)
         tabs = QTabWidget()
         tabs.addTab(self._panel, RELAYS_TAB_TITLE)
         tabs.addTab(self._users, USERS_TAB_TITLE)
@@ -69,7 +69,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         self._relay_service.shutdown_relay_service()
         self._events.shutdown_event_panel()
-        self._user_discovery.shutdown_user_discovery()
+        self._user_service.shutdown_user_service()
         for name in DISPLAYED_LOGGER_NAMES:
             self._log.detach(logging.getLogger(name))
         super().closeEvent(event)

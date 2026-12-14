@@ -14,6 +14,7 @@ from forenzo.core.users.constants import (
     BIRTHDAY_MONTH_RANGE,
     BIRTHDAY_YEAR_KEY,
     BIRTHDAY_YEAR_RANGE,
+    BOT_FIELD,
     DISPLAY_NAME_FIELDS,
     DISPLAY_NAME_MAX_LENGTH,
     MONTH_NAMES,
@@ -68,6 +69,10 @@ def format_profile_birthday(birthday: dict[str, object]) -> str:
 
 def is_bridged_profile(tags: tuple[tuple[str, ...], ...]) -> bool:
     return any(tag[0] == PROXY_TAG_NAME for tag in tags if tag)
+
+
+def is_bot_profile(raw_json: str) -> bool:
+    return _read_profile_content(_read_event_object(raw_json).get("content")).get(BOT_FIELD) is True
 
 
 def read_profile_media_urls(raw_json: str) -> tuple[str | None, str | None]:

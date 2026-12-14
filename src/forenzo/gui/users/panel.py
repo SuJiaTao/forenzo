@@ -13,7 +13,7 @@ from forenzo.core.shared.keys import PubkeyHex
 from forenzo.gui.media.fetcher import MediaFetcher
 from forenzo.gui.relays.relay_list.format import format_relay_label
 from forenzo.gui.relays.relay_strip import RelayLabel
-from forenzo.gui.services.user_discovery import UserDiscovery
+from forenzo.gui.services.user_service import UserService
 from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
@@ -27,13 +27,13 @@ _log = logging.getLogger(__name__)
 
 
 class UserPanel(QWidget):
-    def __init__(self, relays: RelayStore, users: UserStore, discovery: UserDiscovery) -> None:
+    def __init__(self, relays: RelayStore, users: UserStore, service: UserService) -> None:
         super().__init__()
         self._relays = relays
         self._users = users
         self._users.changed.connect(self._show_user_change)
-        self._discovery = discovery
-        self._discovery.state_changed.connect(self._show_discovery_state)
+        self._service = service
+        self._service.state_changed.connect(self._show_discovery_state)
         self._cards: dict[PubkeyHex, UserCard] = {}
         self._media_fetcher = MediaFetcher(self)
         self._layout_timer = QTimer(self)
@@ -42,7 +42,7 @@ class UserPanel(QWidget):
         self._layout_timer.timeout.connect(self._lay_out_user_cards)
 
         self._collect_button = HeaderButton(COLLECT_BUTTON_TEXT)
-        self._collect_button.clicked.connect(self._discovery.start_user_discovery)
+        self._collect_button.clicked.connect(self._service.request_more_users)
         self._clear_button = HeaderButton(CLEAR_BUTTON_TEXT)
         self._clear_button.clicked.connect(self._clear_user_cards)
         header = QHBoxLayout()
@@ -76,7 +76,7 @@ class UserPanel(QWidget):
         self._layout_timer.start()
 
     def _show_discovery_state(self) -> None:
-        running = self._discovery.is_running
+        running = self._service.is_running
         self._collect_button.setEnabled(not running)
         self._clear_button.setEnabled(not running)
 

@@ -1,0 +1,51 @@
+import logging
+from collections.abc import Sequence
+from concurrent.futures import Future
+from functools import partial
+
+from forenzo.core.events.fetch import fetch_author_events
+from forenzo.core.events.model import AuthorEventQuery
+from forenzo.core.network.host import submit_network_work
+from forenzo.core.relays.model import RelayUrl
+from forenzo.core.sampler.constants import PROFILE_KIND
+from forenzo.core.sampler.model import SamplerConfig, Sighting, SightingCallback
+from forenzo.core.sampler.sample import sample_relays
+from forenzo.core.sampler.strategies import build_user_sample_strategy
+from forenzo.core.shared.cancellation import CancelToken
+from forenzo.core.users.constants import HYDRATION_KINDS
+from forenzo.core.users.plans import build_hydration_plan
+from forenzo.core.users.profile import is_bot_profile, read_event_kind
+
+_log = logging.getLogger(__name__)
+
+
+def start_user_discovery(
+    urls: Sequence[RelayUrl],
+    indexers: Sequence[RelayUrl],
+    config: SamplerConfig,
+    known_keys: frozenset[str],
+    on_sighting: SightingCallback,
+    token: CancelToken,
+) -> Future[None]:
+    return submit_network_work(partial(discover_users, urls, indexers, config, known_keys, on_sighting, token), token)
+
+
+async def discover_users(
+    urls: Sequence[RelayUrl],
+    indexers: Sequence[RelayUrl],
+    config: SamplerConfig,
+    known_keys: frozenset[str],
+    on_sighting: SightingCallback,
+    token: CancelToken,
+) -> None:
+    strategy = build_user_sample_strategy(config.crawl)
+    await sample_relays(urls, config, strategy, known_keys, on_sighting, token)
+    missing = strategy.find_missing_authors()
+    if not missing or not indexers or token.is_soft_cancel_requested:
+        return
+    query = AuthorEventQuery(HYDRATION_KINDS, len(HYDRATION_KINDS), None)
+    fetched = await fetch_author_events(build_hydration_plan(missing, indexers), query, config.crawl, token)
+    hydrated = [event for event in fetched if not is_bot_profile(event.raw_json)]
+    for event in sorted(hydrated, key=lambda event: read_event_kind(event.raw_json) != PROFILE_KIND):
+        on_sighting(Sighting(event.author, event.relay_url, event.raw_json))
+    _log.info("hydration: %d missing authors, %d events", len(missing), len(hydrated))

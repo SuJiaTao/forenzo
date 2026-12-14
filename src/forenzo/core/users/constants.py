@@ -1,5 +1,8 @@
 from typing import Final
 
+from forenzo.core.relays.model import ListKind
+from forenzo.core.sampler.constants import PROFILE_KIND
+
 DISPLAY_NAME_FIELDS: Final = ("display_name", "name")
 DISPLAY_NAME_MAX_LENGTH: Final = 64
 PROXY_TAG_NAME: Final = "proxy"
@@ -39,3 +42,8 @@ INBOX_LABEL: Final = "inbox"
 DM_LABEL: Final = "DM"
 READ_MARKER: Final = "read"
 WRITE_MARKER: Final = "write"
+BOT_FIELD: Final = "bot"
+SHALLOW_RELAY_DEPTH: Final = 1
+DEEP_RELAY_SHARE: Final = 0.5
+HYDRATION_INDEXERS: Final = 2
+HYDRATION_KINDS: Final = (PROFILE_KIND, ListKind.RELAY_LIST, ListKind.DM_RELAY_LIST)

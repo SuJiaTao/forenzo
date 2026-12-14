@@ -7,11 +7,13 @@ from PySide6.QtCore import QObject, Signal
 
 from forenzo.core.relays.model import RelayTrait, RelayVerdict
 from forenzo.core.relays.usability import collect_relay_traits
-from forenzo.core.sampler.constants import MAX_FOLLOWUP_RELAYS
 from forenzo.core.sampler.model import Sighting
-from forenzo.core.sampler.sample import build_default_sampler_config, start_relay_sampling
-from forenzo.core.sampler.strategies import build_user_sample_strategy
+from forenzo.core.sampler.sample import build_default_sampler_config
 from forenzo.core.shared.cancellation import CancelToken
+from forenzo.core.shared.keys import PubkeyHex
+from forenzo.core.users.constants import HYDRATION_INDEXERS
+from forenzo.core.users.discovery import start_user_discovery
+from forenzo.core.users.plans import select_sample_relay_urls
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.stores.users import UserStore
 
@@ -23,8 +25,9 @@ class _SamplerBridge(QObject):
     finished = Signal(object)
 
 
-class UserDiscovery(QObject):
+class UserService(QObject):
     state_changed = Signal()
+    users_found = Signal(int)
 
     def __init__(self, relays: RelayStore, users: UserStore) -> None:
         super().__init__()
@@ -32,6 +35,7 @@ class UserDiscovery(QObject):
         self._users = users
         self._token = CancelToken()
         self._running = False
+        self._known_keys: frozenset[PubkeyHex] = frozenset()
         self._bridge = _SamplerBridge(self)
         self._bridge.sighted.connect(self._apply_user_sighting)
         self._bridge.finished.connect(self._finish_user_discovery)
@@ -40,21 +44,22 @@ class UserDiscovery(QObject):
     def is_running(self) -> bool:
         return self._running
 
-    def start_user_discovery(self) -> None:
+    def request_more_users(self) -> None:
+        if self._running:
+            return
         available = self._relays.select_relay_records_by_verdict(RelayVerdict.AVAILABLE)
-        urls = list(available)
         indexers = [url for url, record in available.items() if RelayTrait.INDEXER in collect_relay_traits(record)]
-        for shuffled in (urls, indexers):
-            secrets.SystemRandom().shuffle(shuffled)
+        secrets.SystemRandom().shuffle(indexers)
+        config = build_default_sampler_config()
+        urls = select_sample_relay_urls(available, config.max_relays)
         self._running = True
         self._token = CancelToken()
-        config = build_default_sampler_config()
-        strategy = build_user_sample_strategy(config.crawl, tuple(indexers[:MAX_FOLLOWUP_RELAYS]))
-        future = start_relay_sampling(urls, config, strategy, self._users.snapshot_user_keys(), self._bridge.sighted.emit, self._token)
+        self._known_keys = self._users.snapshot_user_keys()
+        future = start_user_discovery(urls, tuple(indexers[:HYDRATION_INDEXERS]), config, self._known_keys, self._bridge.sighted.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)
         self.state_changed.emit()
 
-    def shutdown_user_discovery(self) -> None:
+    def shutdown_user_service(self) -> None:
         self._token.request_hard_cancel()
 
     def _apply_user_sighting(self, sighting: Sighting) -> None:
@@ -64,4 +69,5 @@ class UserDiscovery(QObject):
         if (error := future.exception()) is not None:
             _log.error("user sampling failed", exc_info=error)
         self._running = False
+        self.users_found.emit(len(self._users.snapshot_user_keys() - self._known_keys))
         self.state_changed.emit()

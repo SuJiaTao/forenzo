@@ -28,3 +28,18 @@ class EventView:
 class OutboxRequest:
     relay_url: RelayUrl
     authors: tuple[PubkeyHex, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class AuthorEventQuery:
+    kinds: tuple[int, ...]
+    per_author_limit: int
+    since: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class FetchedEvent:
+    event_id: EventIdHex
+    author: PubkeyHex
+    relay_url: RelayUrl
+    raw_json: str

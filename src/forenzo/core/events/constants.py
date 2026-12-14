@@ -11,3 +11,4 @@ AGE_UNITS: Final = ((86400, "d"), (3600, "h"), (60, "m"))
 JSON_INDENT: Final = 2
 OUTBOX_RELAYS_PER_AUTHOR: Final = 2
 OUTBOX_AUTHOR_CHUNK: Final = 100
+AUTHOR_FETCH_WORKERS: Final = 5

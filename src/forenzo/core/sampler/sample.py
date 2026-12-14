@@ -55,8 +55,6 @@ async def sample_relays(
     for url in urls[: config.max_relays]:
         pending.put_nowait(url)
     await drain_work_queue(pending, run.sample_pending_relay, config.workers)
-    if not run.is_stopping:
-        await run.sample_followup_relays()
     _log.info("sampling finished: %d unique samples, %d new, %d forged", run.unique_count, run.new_count, run.forged_count)
 
 
@@ -96,12 +94,6 @@ class _SampleRun:
     async def sample_pending_relay(self, url: RelayUrl) -> None:
         if not self.is_stopping:
             await self._sample_relay(url, self._strategy.fetch_relay_samples)
-
-    async def sample_followup_relays(self) -> None:
-        for url in self._strategy.followup_urls:
-            if self.is_stopping:
-                return
-            await self._sample_relay(url, self._strategy.fetch_followup_samples)
 
     async def _sample_relay(self, url: RelayUrl, fetch: SampleFetcher) -> None:
         if self._scheduler.is_host_unreachable(url):
