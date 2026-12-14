@@ -49,16 +49,14 @@ async def run_relay_service(on_refresh_update: RefreshUpdateCallback, on_service
     token.add_soft_cancel_callback(stopping.set)
     with acquire_relay_database_write_lease(database_path), open_relay_record_writer(database_path, BATCH_SIZE, FLUSH_INTERVAL_S) as writer:
         records = load_relay_records(database_path)
-        window_start, window_available = -GROWTH_WINDOW_S, 0
         _log.info("relay service started: %d known relays", len(records))
         while not stopping.is_set():
             verdicts = count_relay_verdicts(records)
             available = verdicts[RelayVerdict.AVAILABLE]
-            if time.monotonic() - window_start >= GROWTH_WINDOW_S:
-                window_start, window_available = time.monotonic(), available
             settings = load_refresh_settings(settings_path)
             state = pick_growth_state(settings, available)
-            activity, config = pick_service_batch(records, settings, state, available - window_available, int(time.time()))
+            now = int(time.time())
+            activity, config = pick_service_batch(records, settings, state, count_recent_relay_growth(records, now), now)
             on_service_status(ServiceStatus(state, activity, available, verdicts[RelayVerdict.PENDING], len(records)))
             if config is not None:
                 try:
@@ -90,6 +88,14 @@ def pick_growth_state(settings: RefreshSettings, available: int) -> GrowthState:
 def count_relay_verdicts(records: Mapping[RelayUrl, RelayRecord]) -> Counter[RelayVerdict]:
     rules = build_default_usability_rules()
     return Counter(classify_relay_usability(record, rules) for record in records.values())
+
+
+def count_recent_relay_growth(records: Mapping[RelayUrl, RelayRecord], now: int) -> int:
+    rules = build_default_usability_rules()
+    since = now - GROWTH_WINDOW_S
+    return sum(
+        1 for record in records.values() if record.first_seen_at >= since and classify_relay_usability(record, rules) is RelayVerdict.AVAILABLE
+    )
 
 
 def _list_service_batches(settings: RefreshSettings, state: GrowthState, growth: int) -> Iterator[tuple[ServiceActivity, RefreshConfig]]:
