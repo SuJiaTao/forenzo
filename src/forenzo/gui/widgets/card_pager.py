@@ -1,20 +1,22 @@
 from collections.abc import Callable, Iterable
+from functools import partial
 from typing import override
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QResizeEvent
+from PySide6.QtGui import QFontDatabase, QResizeEvent
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from forenzo.gui.theme.constants import CARD_SPACING, HEADER_HEIGHT, LAYOUT_GAP, PAGE_BAR_OBJECT_NAME
+from forenzo.assets.icons import load_bootstrap_icon
+from forenzo.gui.theme.constants import CARD_SPACING, HEADER_HEIGHT, LAYOUT_GAP, PAGE_BAR_OBJECT_NAME, PAGE_BUTTON_OBJECT_NAME
 from forenzo.gui.widgets.card import Card
 from forenzo.gui.widgets.constants import (
     CARD_PAGE_SIZE,
-    NEXT_PAGE_TEXT,
+    NEXT_PAGE_ICON_NAME,
     PAGE_BAR_MARGIN,
     PAGE_GAP_TEXT,
     PAGE_RADIUS,
     PAGER_LAYOUT_DELAY_MS,
-    PREVIOUS_PAGE_TEXT,
+    PREVIOUS_PAGE_ICON_NAME,
 )
 
 
@@ -110,26 +112,37 @@ class CardPager[K](QWidget):
             if (widget := item.widget()) is not None:
                 widget.deleteLater()
         pages = self._count_pages()
-        start, end = max(0, self._page - PAGE_RADIUS), min(pages, self._page + PAGE_RADIUS + 1)
-        self._add_page_button(PREVIOUS_PAGE_TEXT, lambda: self._show_page(self._page - 1), enabled=self._page > 0)
-        if start > 0:
-            self._add_page_widget(QLabel(PAGE_GAP_TEXT))
+        start, end = self._page - PAGE_RADIUS, self._page + PAGE_RADIUS + 1
+        previous_button = self._add_page_button(partial(self._show_page, self._page - 1), enabled=self._page > 0)
+        previous_button.setIcon(load_bootstrap_icon(PREVIOUS_PAGE_ICON_NAME))
+        self._add_page_gap(visible=start > 0)
         for page in range(start, end):
-            self._add_page_button(str(page + 1), lambda page=page: self._show_page(page), enabled=page != self._page)
-        if end < pages:
-            self._add_page_widget(QLabel(PAGE_GAP_TEXT))
-        self._add_page_button(NEXT_PAGE_TEXT, self._show_next_page, enabled=self._page < pages - 1 or self._extendable)
+            if 0 <= page < pages:
+                self._add_page_button(partial(self._show_page, page), enabled=page != self._page).setText(str(page + 1))
+            else:
+                self._add_page_gap(visible=False)
+        self._add_page_gap(visible=end < pages)
+        next_button = self._add_page_button(self._show_next_page, enabled=self._page < pages - 1 or self._extendable)
+        next_button.setIcon(load_bootstrap_icon(NEXT_PAGE_ICON_NAME))
         self._page_bar.setVisible(pages > 1 or self._extendable)
         self._place_page_bar()
 
-    def _add_page_button(self, text: str, on_click: Callable[[], None], *, enabled: bool) -> None:
-        button = QPushButton(text)
-        button.setFixedHeight(HEADER_HEIGHT)
+    def _add_page_button(self, on_click: Callable[[], None], *, enabled: bool) -> QPushButton:
+        button = QPushButton()
+        button.setObjectName(PAGE_BUTTON_OBJECT_NAME)
         button.setEnabled(enabled)
-        button.clicked.connect(on_click)
+        button.clicked.connect(lambda: on_click())
         self._add_page_widget(button)
+        return button
+
+    def _add_page_gap(self, *, visible: bool) -> None:
+        label = QLabel(PAGE_GAP_TEXT if visible else "")
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._add_page_widget(label)
 
     def _add_page_widget(self, widget: QWidget) -> None:
+        widget.setFixedSize(HEADER_HEIGHT, HEADER_HEIGHT)
+        widget.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self._page_buttons.addWidget(widget)
         widget.show()
 

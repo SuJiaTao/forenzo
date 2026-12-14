@@ -9,6 +9,7 @@ from forenzo.gui.theme.constants import (
     IDENTICON_OBJECT_NAME,
     LIST_ITEM_PADDING,
     PAGE_BAR_OBJECT_NAME,
+    PAGE_BUTTON_OBJECT_NAME,
     SCROLL_BAR_GAP,
     SCROLL_BAR_WIDTH,
     SCROLL_HANDLE_MIN_LENGTH,
@@ -49,6 +50,7 @@ QFrame#{CARD_OBJECT_NAME} {{ border: {CARD_BORDER_WIDTH}px solid {theme.card_bor
 QFrame#{PAGE_BAR_OBJECT_NAME} {{
     background: {theme.window}; border: {CARD_BORDER_WIDTH}px solid {theme.card_border}; border-radius: {CARD_BORDER_RADIUS}px;
 }}
+QPushButton#{PAGE_BUTTON_OBJECT_NAME} {{ padding: 0; }}
 QSplitter::handle {{ background: {theme.window}; }}
 QTabWidget::pane {{ border: none; }}
 QTabBar::tab {{
