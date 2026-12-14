@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
-from forenzo.core.directory.model import RelayUrl
+from forenzo.core.relays.model import RelayUrl
 from forenzo.core.users.model import ProfileSummary
 from forenzo.gui.theme.constants import LAYOUT_GAP
 from forenzo.gui.ui.field_table import FieldTable

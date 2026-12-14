@@ -6,7 +6,7 @@ from typing import Final
 from urllib.request import urlopen
 
 _SOURCE_URL: Final = "https://data.iana.org/TLD/tlds-alpha-by-domain.txt"
-_TARGET_PATH: Final = Path(__file__).resolve().parents[1] / "src" / "forenzo" / "core" / "directory" / "crawler" / "tlds.py"
+_TARGET_PATH: Final = Path(__file__).resolve().parents[1] / "src" / "forenzo" / "core" / "relays" / "crawler" / "tlds.py"
 _LINE_WIDTH: Final = 140
 _TIMEOUT_S: Final = 30
 _MODULE_TEMPLATE: Final = '''from typing import Final

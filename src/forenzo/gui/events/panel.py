@@ -5,8 +5,8 @@ from concurrent.futures import Future
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from forenzo.core.directory.model import RelayVerdict
-from forenzo.core.directory.relay_directory import RelayDirectory
+from forenzo.core.relays.index import RelayIndex
+from forenzo.core.relays.model import RelayVerdict
 from forenzo.core.sampler.model import Sighting
 from forenzo.core.sampler.sample import build_default_sampler_config, start_relay_sampling
 from forenzo.core.sampler.strategies import build_event_sample_strategy
@@ -24,9 +24,9 @@ class _SamplerBridge(QObject):
 
 
 class EventPanel(QWidget):
-    def __init__(self, directory: RelayDirectory) -> None:
+    def __init__(self, relay_index: RelayIndex) -> None:
         super().__init__()
-        self._directory = directory
+        self._relay_index = relay_index
         self._token = CancelToken()
         self._cards: dict[str, EventCard] = {}
         self._bridge = _SamplerBridge(self)
@@ -66,7 +66,7 @@ class EventPanel(QWidget):
         self._token.request_hard_cancel()
 
     def _start_event_sampling(self) -> None:
-        urls = list(self._directory.select_relay_records_by_verdict(RelayVerdict.AVAILABLE))
+        urls = list(self._relay_index.select_relay_records_by_verdict(RelayVerdict.AVAILABLE))
         secrets.SystemRandom().shuffle(urls)
         self._set_sampling_controls(running=True)
         self._token = CancelToken()

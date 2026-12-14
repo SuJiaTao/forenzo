@@ -5,12 +5,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QResizeEvent
 from PySide6.QtWidgets import QMainWindow, QSplitter, QTabWidget
 
-from forenzo.core.directory.relay_directory import load_relay_directory
-from forenzo.core.directory.store.paths import resolve_directory_database_path
-from forenzo.core.directory.usability import build_default_usability_rules
 from forenzo.core.logs.constants import DISPLAYED_LOGGER_NAMES
+from forenzo.core.relays.index import load_relay_index
+from forenzo.core.relays.store.paths import resolve_relay_database_path
+from forenzo.core.relays.usability import build_default_usability_rules
 from forenzo.core.users.index import UserIndex
-from forenzo.gui.directory.panel import DirectoryPanel
 from forenzo.gui.events.panel import EventPanel
 from forenzo.gui.host.constants import (
     EVENTS_TAB_TITLE,
@@ -22,22 +21,23 @@ from forenzo.gui.host.constants import (
     WINDOW_TITLE,
 )
 from forenzo.gui.host.log_panel.panel import LogPanel
+from forenzo.gui.relays.panel import RelayPanel
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import LAYOUT_GAP
 from forenzo.gui.users.panel import UserPanel
 
 
-class DirectoryHostWindow(QMainWindow):
+class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(WINDOW_TITLE)
         available = self.screen().availableGeometry()
         self.resize(int(available.width() * WINDOW_SCREEN_FRACTION), int(available.height() * WINDOW_SCREEN_FRACTION))
         self.move(available.center() - self.rect().center())
-        directory = load_relay_directory(resolve_directory_database_path(), build_default_usability_rules())
-        self._panel = DirectoryPanel(directory)
-        self._events = EventPanel(directory)
-        self._users = UserPanel(directory, UserStore(UserIndex()))
+        relay_index = load_relay_index(resolve_relay_database_path(), build_default_usability_rules())
+        self._panel = RelayPanel(relay_index)
+        self._events = EventPanel(relay_index)
+        self._users = UserPanel(relay_index, UserStore(UserIndex()))
         tabs = QTabWidget()
         tabs.addTab(self._panel, RELAYS_TAB_TITLE)
         tabs.addTab(self._users, USERS_TAB_TITLE)
@@ -60,7 +60,7 @@ class DirectoryHostWindow(QMainWindow):
 
     @override
     def closeEvent(self, event: QCloseEvent) -> None:
-        self._panel.shutdown_directory_panel()
+        self._panel.shutdown_relay_panel()
         self._events.shutdown_event_panel()
         self._users.shutdown_user_panel()
         for name in DISPLAYED_LOGGER_NAMES:

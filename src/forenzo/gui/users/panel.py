@@ -9,18 +9,18 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
-from forenzo.core.directory.glyph import pick_relay_glyph
-from forenzo.core.directory.model import RelayTrait, RelayUrl, RelayVerdict
-from forenzo.core.directory.relay_directory import RelayDirectory
-from forenzo.core.directory.summary import read_relay_name
-from forenzo.core.directory.usability import collect_relay_traits
+from forenzo.core.relays.glyph import pick_relay_glyph
+from forenzo.core.relays.index import RelayIndex
+from forenzo.core.relays.model import RelayTrait, RelayUrl, RelayVerdict
+from forenzo.core.relays.summary import read_relay_name
+from forenzo.core.relays.usability import collect_relay_traits
 from forenzo.core.sampler.constants import MAX_FOLLOWUP_RELAYS
 from forenzo.core.sampler.model import Sighting
 from forenzo.core.sampler.sample import build_default_sampler_config, start_relay_sampling
 from forenzo.core.sampler.strategies import build_user_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
-from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.media.fetcher import MediaFetcher
+from forenzo.gui.relays.relay_list.format import format_relay_label
 from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import CARD_SPACING, LAYOUT_GAP
@@ -39,9 +39,9 @@ class _SamplerBridge(QObject):
 
 
 class UserPanel(QWidget):
-    def __init__(self, directory: RelayDirectory, users: UserStore) -> None:
+    def __init__(self, relay_index: RelayIndex, users: UserStore) -> None:
         super().__init__()
-        self._directory = directory
+        self._relay_index = relay_index
         self._token = CancelToken()
         self._users = users
         self._users.changed.connect(self._show_user_change)
@@ -93,7 +93,7 @@ class UserPanel(QWidget):
         self._layout_timer.start()
 
     def _start_user_sampling(self) -> None:
-        available = self._directory.select_relay_records_by_verdict(RelayVerdict.AVAILABLE)
+        available = self._relay_index.select_relay_records_by_verdict(RelayVerdict.AVAILABLE)
         urls = list(available)
         indexers = [url for url, record in available.items() if RelayTrait.INDEXER in collect_relay_traits(record)]
         for shuffled in (urls, indexers):
@@ -131,7 +131,7 @@ class UserPanel(QWidget):
         self._layout_timer.start()
 
     def _describe_relay(self, url: RelayUrl) -> RelayLabel:
-        record = self._directory.find_relay_record(url)
+        record = self._relay_index.find_relay_record(url)
         name = read_relay_name(record) if record is not None else None
         label = format_relay_label(url)
         return RelayLabel(f"{name}\n{label}" if name else label, pick_relay_glyph(name, url))

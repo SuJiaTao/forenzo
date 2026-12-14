@@ -5,7 +5,7 @@ from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from forenzo.core.directory.store.paths import resolve_data_dir
+from forenzo.core.relays.store.paths import resolve_data_dir
 from forenzo.core.settings.constants import (
     DELETE_SETTING_SQL,
     MIGRATIONS,

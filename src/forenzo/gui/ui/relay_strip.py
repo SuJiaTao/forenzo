@@ -1,8 +1,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from forenzo.core.directory.model import RelayUrl
 from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
+from forenzo.core.relays.model import RelayUrl
 from forenzo.gui.identicon.paint import render_glyph_identicon_image
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS
 from forenzo.gui.ui.constants import RELAY_STRIP_ICON_SIZE

@@ -6,14 +6,14 @@ from functools import partial
 
 import nostr_sdk as ns
 
-from forenzo.core.directory.crawler.constants import HOST_UNREACHABLE_REASON
-from forenzo.core.directory.crawler.crawl import build_default_config
-from forenzo.core.directory.crawler.fetch import is_transient_error
-from forenzo.core.directory.crawler.scheduler import HostScheduler
-from forenzo.core.directory.model import RelayUrl
 from forenzo.core.network.constants import TIMEOUT_REASON
 from forenzo.core.network.host import submit_network_work
 from forenzo.core.network.relay_reader import open_relay_reader
+from forenzo.core.relays.crawler.constants import HOST_UNREACHABLE_REASON
+from forenzo.core.relays.crawler.crawl import build_default_config
+from forenzo.core.relays.crawler.fetch import is_transient_error
+from forenzo.core.relays.crawler.scheduler import HostScheduler
+from forenzo.core.relays.model import RelayUrl
 from forenzo.core.sampler.constants import MAX_SAMPLED_RELAYS, SAMPLE_TARGET, SAMPLE_WORKERS
 from forenzo.core.sampler.model import SampleFetcher, SamplerConfig, SampleStrategy, Sighting, SightingCallback
 from forenzo.core.shared.cancellation import CancelToken

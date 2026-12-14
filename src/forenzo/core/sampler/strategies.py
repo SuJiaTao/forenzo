@@ -5,8 +5,8 @@ from typing import cast, override
 
 import nostr_sdk as ns
 
-from forenzo.core.directory.model import CrawlConfig, ListKind, RelayUrl
 from forenzo.core.network.relay_reader import RelayReader
+from forenzo.core.relays.model import CrawlConfig, ListKind, RelayUrl
 from forenzo.core.sampler.constants import (
     EVENTS_PER_RELAY,
     FOLLOWUP_AUTHOR_CHUNK,

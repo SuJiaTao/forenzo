@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from forenzo.core.directory.model import RelayUrl
+from forenzo.core.relays.model import RelayUrl
 
 
 @dataclass(slots=True)

@@ -1,7 +1,7 @@
 from forenzo.core.content.parse import parse_event_view
-from forenzo.core.directory.crawler.constants import LIST_TAG_NAMES
-from forenzo.core.directory.crawler.url import normalize_relay_url
-from forenzo.core.directory.model import ListKind, RelayUrl
+from forenzo.core.relays.crawler.constants import LIST_TAG_NAMES
+from forenzo.core.relays.crawler.url import normalize_relay_url
+from forenzo.core.relays.model import ListKind, RelayUrl
 from forenzo.core.users.constants import DM_LABEL, INBOX_LABEL, OUTBOX_LABEL, READ_MARKER, WRITE_MARKER
 
 

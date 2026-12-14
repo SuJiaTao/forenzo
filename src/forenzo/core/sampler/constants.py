@@ -1,6 +1,6 @@
 from typing import Final
 
-from forenzo.core.directory.model import ListKind
+from forenzo.core.relays.model import ListKind
 
 SAMPLE_KINDS: Final = (1,)
 NOTE_KIND: Final = 1

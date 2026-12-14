@@ -8,8 +8,8 @@ from forenzo.assets.icons import load_bootstrap_icon
 from forenzo.core.content.format import format_event_age, format_event_json, format_npub, format_short_npub
 from forenzo.core.content.model import EventView
 from forenzo.core.content.parse import parse_event_view
-from forenzo.core.directory.model import RelayUrl
 from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
+from forenzo.core.relays.model import RelayUrl
 from forenzo.core.sampler.model import Sighting
 from forenzo.gui.events.card_frame import CardFrame
 from forenzo.gui.identicon.label import build_identicon_label
