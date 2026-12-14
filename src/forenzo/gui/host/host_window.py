@@ -22,6 +22,7 @@ from forenzo.gui.host.constants import (
     WINDOW_TITLE,
 )
 from forenzo.gui.host.log_panel.panel import LogPanel
+from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import LAYOUT_GAP
 from forenzo.gui.users.panel import UserPanel
 
@@ -36,7 +37,7 @@ class DirectoryHostWindow(QMainWindow):
         directory = load_relay_directory(resolve_directory_database_path(), build_default_usability_rules())
         self._panel = DirectoryPanel(directory)
         self._events = EventPanel(directory)
-        self._users = UserPanel(directory, UserIndex())
+        self._users = UserPanel(directory, UserStore(UserIndex()))
         tabs = QTabWidget()
         tabs.addTab(self._panel, RELAYS_TAB_TITLE)
         tabs.addTab(self._users, USERS_TAB_TITLE)

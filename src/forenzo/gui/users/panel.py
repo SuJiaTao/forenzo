@@ -1,6 +1,7 @@
 import logging
 import secrets
 import time
+from collections.abc import Iterable
 from concurrent.futures import Future
 from typing import override
 
@@ -18,9 +19,10 @@ from forenzo.core.sampler.model import Sighting
 from forenzo.core.sampler.sample import build_default_sampler_config, start_relay_sampling
 from forenzo.core.sampler.strategies import build_user_sample_strategy
 from forenzo.core.shared.cancellation import CancelToken
-from forenzo.core.users.index import UserIndex
 from forenzo.gui.directory.relay_list.format import format_relay_label
 from forenzo.gui.media.fetcher import MediaFetcher
+from forenzo.gui.stores.model import StoreChange
+from forenzo.gui.stores.users import UserStore
 from forenzo.gui.theme.constants import CARD_SPACING, LAYOUT_GAP
 from forenzo.gui.ui.constants import CLEAR_BUTTON_TEXT, COLLECT_BUTTON_TEXT
 from forenzo.gui.ui.header_button import HeaderButton
@@ -37,11 +39,12 @@ class _SamplerBridge(QObject):
 
 
 class UserPanel(QWidget):
-    def __init__(self, directory: RelayDirectory, index: UserIndex) -> None:
+    def __init__(self, directory: RelayDirectory, users: UserStore) -> None:
         super().__init__()
         self._directory = directory
         self._token = CancelToken()
-        self._index = index
+        self._users = users
+        self._users.changed.connect(self._show_user_change)
         self._cards: dict[str, UserCard] = {}
         self._media_fetcher = MediaFetcher(self)
         self._bridge = _SamplerBridge(self)
@@ -99,7 +102,7 @@ class UserPanel(QWidget):
         self._token = CancelToken()
         config = build_default_sampler_config()
         strategy = build_user_sample_strategy(config.crawl, tuple(indexers[:MAX_FOLLOWUP_RELAYS]))
-        future = start_relay_sampling(urls, config, strategy, self._index.snapshot_user_keys(), self._bridge.sighted.emit, self._token)
+        future = start_relay_sampling(urls, config, strategy, self._users.snapshot_user_keys(), self._bridge.sighted.emit, self._token)
         future.add_done_callback(self._bridge.finished.emit)
 
     def _finish_user_sampling(self, future: Future[None]) -> None:
@@ -112,12 +115,19 @@ class UserPanel(QWidget):
         self._clear_button.setEnabled(not running)
 
     def _show_user_sighting(self, sighting: Sighting) -> None:
-        if (record := self._index.record_user_sighting(sighting, time.time())) is None:
-            return
-        if (card := self._cards.get(record.pubkey)) is not None:
-            card.show_user_record(record)
-        else:
-            self._cards[record.pubkey] = UserCard(record, self._media_fetcher, self._describe_relay)
+        self._users.apply_user_sightings((sighting,), time.time())
+
+    def _show_user_change(self, change: StoreChange[str]) -> None:
+        if change.cleared:
+            self._remove_user_cards(set(self._cards))
+        self._remove_user_cards(change.removed)
+        for pubkey in change.upserted:
+            if (record := self._users.find_user_record(pubkey)) is None:
+                continue
+            if (card := self._cards.get(pubkey)) is not None:
+                card.show_user_record(record)
+            else:
+                self._cards[pubkey] = UserCard(record, self._media_fetcher, self._describe_relay)
         self._layout_timer.start()
 
     def _describe_relay(self, url: RelayUrl) -> RelayLabel:
@@ -130,13 +140,15 @@ class UserPanel(QWidget):
         columns = max(1, (self._scroll.viewport().width() + CARD_SPACING) // (USER_CARD_MIN_WIDTH + CARD_SPACING))
         for card in self._cards.values():
             self._grid.removeWidget(card)
-        for index, record in enumerate(self._index.list_users_by_last_seen()):
+        for index, record in enumerate(self._users.list_users_by_last_seen()):
             self._grid.addWidget(self._cards[record.pubkey], index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
         for column in range(self._grid.columnCount()):
             self._grid.setColumnStretch(column, 1 if column < columns else 0)
 
     def _clear_user_cards(self) -> None:
-        for card in self._cards.values():
-            card.deleteLater()
-        self._cards.clear()
-        self._index.clear_user_index()
+        self._users.clear_user_records()
+
+    def _remove_user_cards(self, pubkeys: Iterable[str]) -> None:
+        for pubkey in pubkeys:
+            if (card := self._cards.pop(pubkey, None)) is not None:
+                card.deleteLater()

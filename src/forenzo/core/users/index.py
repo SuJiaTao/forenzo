@@ -11,6 +11,9 @@ class UserIndex:
     def snapshot_user_keys(self) -> frozenset[str]:
         return frozenset(self._records)
 
+    def find_user_record(self, pubkey: str) -> UserRecord | None:
+        return self._records.get(pubkey)
+
     def record_user_sighting(self, sighting: Sighting, now: float) -> UserRecord | None:
         if read_event_kind(sighting.raw_json) != PROFILE_KIND:
             return self._record_relay_list(sighting)
