@@ -5,6 +5,7 @@ import time
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from concurrent.futures import Future
+from dataclasses import replace
 from functools import partial
 
 from forenzo.core.network.host import submit_network_work
@@ -91,11 +92,8 @@ def count_relay_verdicts(records: Mapping[RelayUrl, RelayRecord]) -> Counter[Rel
 
 
 def count_recent_relay_growth(records: Mapping[RelayUrl, RelayRecord], now: int) -> int:
-    rules = build_default_usability_rules()
     since = now - GROWTH_WINDOW_S
-    return sum(
-        1 for record in records.values() if record.first_seen_at >= since and classify_relay_usability(record, rules) is RelayVerdict.AVAILABLE
-    )
+    return sum(1 for record in records.values() if record.first_seen_at >= since)
 
 
 def _list_service_batches(settings: RefreshSettings, state: GrowthState, growth: int) -> Iterator[tuple[ServiceActivity, RefreshConfig]]:
@@ -104,5 +102,11 @@ def _list_service_batches(settings: RefreshSettings, state: GrowthState, growth:
     if state is GrowthState.FILL:
         yield ServiceActivity.SEED, build_seed_refresh_config(settings)
     elif state is GrowthState.GROW and growth < settings.growth_per_hour:
-        yield ServiceActivity.EXPLORE, build_explore_refresh_config(settings)
-        yield ServiceActivity.SEED, build_seed_refresh_config(settings)
+        remaining = settings.growth_per_hour - growth
+        yield ServiceActivity.EXPLORE, _limit_new_relay_goal(build_explore_refresh_config(settings), remaining)
+        yield ServiceActivity.SEED, _limit_new_relay_goal(build_seed_refresh_config(settings), remaining)
+
+
+def _limit_new_relay_goal(config: RefreshConfig, remaining: int) -> RefreshConfig:
+    goal = remaining if config.new_relay_goal is None else min(config.new_relay_goal, remaining)
+    return replace(config, new_relay_goal=goal)

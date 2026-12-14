@@ -22,6 +22,7 @@ FIELD_TABLE_OBJECT_NAME: Final = "fieldTable"
 CARD_OVERLAY_GAP: Final = 4
 NAME_COLOR_STYLE: Final = "color: {color};"
 CARD_OBJECT_NAME: Final = "card"
+PAGE_BAR_OBJECT_NAME: Final = "pageBar"
 UNUSABLE_HUE_SHIFT: Final = (-25 / 360, 20 / 360)
 UNUSABLE_SATURATION_SCALE: Final = (0.6, 1.0)
 UNUSABLE_VALUE_SCALE: Final = (1.0, 1.5)

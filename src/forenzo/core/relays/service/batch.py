@@ -6,7 +6,7 @@ from pathlib import Path
 
 from forenzo.core.relays.crawler.crawl import build_default_config, crawl_relays
 from forenzo.core.relays.crawler.url import normalize_relay_url
-from forenzo.core.relays.model import CrawlConfig, RelayRecord, RelayUrl
+from forenzo.core.relays.model import CrawlConfig, CrawlEvent, NodeDiscovered, NodeFetched, NodeInfoFetched, RelayRecord, RelayUrl
 from forenzo.core.relays.persistence.database import open_relay_database
 from forenzo.core.relays.persistence.writer import RelayRecordWriter
 from forenzo.core.relays.records import apply_crawl_event_to_records
@@ -76,14 +76,27 @@ async def run_refresh_batch(
     token: CancelToken,
 ) -> None:
     seeds = config.plan.select_refresh_seeds(records, int(time.time()))
-    should_stop = build_refresh_stop_predicate(config, frozenset(records))
+    known_urls = frozenset(records)
+    should_stop = build_refresh_stop_predicate(config, known_urls)
     _log.info("refresh with %s: %d known relays, %d seeds", type(config.plan).__name__, len(records), len(seeds))
     async with aclosing(crawl_relays(config.crawl, seeds, config.plan.max_hops, should_stop, token)) as events:
         async for event in events:
+            if _is_beyond_new_relay_goal(event, records, known_urls, config.new_relay_goal):
+                continue
             record = apply_crawl_event_to_records(records, event, int(time.time()))
             if record is not None:
                 writer.submit_relay_record(record)
             on_refresh_update(RefreshUpdate(event, record))
+
+
+def _is_beyond_new_relay_goal(event: CrawlEvent, records: dict[RelayUrl, RelayRecord], known_urls: frozenset[RelayUrl], goal: int | None) -> bool:
+    match event:
+        case NodeDiscovered() if event.url not in records:
+            return goal is not None and len(records) - len(known_urls) >= goal
+        case NodeFetched() | NodeInfoFetched():
+            return event.url not in records
+        case _:
+            return False
 
 
 def load_relay_records(path: Path) -> dict[RelayUrl, RelayRecord]:

@@ -12,8 +12,13 @@ from forenzo.gui.theme.current import current_theme
 
 
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)
+def _derive_identicon_drawing(style: IdenticonStyle, seed: bytes) -> IdenticonDrawing:
+    return style.derive_identicon_drawing(seed)
+
+
+@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
 def render_identicon_image(style: IdenticonStyle, seed: bytes, size: int, radius: float, pixel_ratio: float) -> QImage:
-    return paint_identicon_drawing(style.derive_identicon_drawing(seed), size, radius, pixel_ratio)
+    return paint_identicon_drawing(_derive_identicon_drawing(style, seed), size, radius, pixel_ratio)
 
 
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)
@@ -41,7 +46,7 @@ def render_glyph_identicon_image(
         base = render_outlined_identicon_image(style, seed, size, radius, pixel_ratio, outline)
     if glyph is None:
         return base
-    return _paint_glyph_on_image(base, glyph, style.derive_identicon_drawing(seed).base, size)
+    return _paint_glyph_on_image(base, glyph, _derive_identicon_drawing(style, seed).base, size)
 
 
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)

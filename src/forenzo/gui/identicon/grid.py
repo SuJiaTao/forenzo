@@ -9,15 +9,16 @@ from forenzo.gui.theme.constants import LAYOUT_GAP
 
 
 class IdenticonGrid(QWidget):
-    def __init__(self, size: int, read_tooltip: Callable[[int], str]) -> None:
+    def __init__(self, size: int, read_tooltip: Callable[[int], str], render_image: Callable[[int], QImage]) -> None:
         super().__init__()
         self._size = size
         self._read_tooltip = read_tooltip
-        self._images: list[QImage] = []
+        self._render_image = render_image
+        self._count = 0
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
 
-    def show_grid_images(self, images: list[QImage]) -> None:
-        self._images = images
+    def show_grid_cells(self, count: int) -> None:
+        self._count = count
         self._fit_grid_height()
         self.update()
 
@@ -29,20 +30,20 @@ class IdenticonGrid(QWidget):
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
-        for index, image in enumerate(self._images):
-            painter.drawImage(self._find_cell_rect(index), image)
+        for index in range(self._count):
+            painter.drawImage(self._find_cell_rect(index), self._render_image(index))
 
     @override
     def event(self, event: QEvent) -> bool:
         if event.type() != QEvent.Type.ToolTip:
             return super().event(event)
         help_event = cast(QHelpEvent, event)
-        hit = next((index for index in range(len(self._images)) if self._find_cell_rect(index).contains(help_event.pos())), None)
+        hit = next((index for index in range(self._count) if self._find_cell_rect(index).contains(help_event.pos())), None)
         QToolTip.showText(help_event.globalPos(), self._read_tooltip(hit) if hit is not None else "", self)
         return True
 
     def _fit_grid_height(self) -> None:
-        rows = -(-len(self._images) // self._count_grid_columns())
+        rows = -(-self._count // self._count_grid_columns())
         self.setFixedHeight(max(0, rows * (self._size + LAYOUT_GAP) - LAYOUT_GAP))
 
     def _count_grid_columns(self) -> int:
