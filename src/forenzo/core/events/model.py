@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from forenzo.core.relays.model import RelayUrl
-from forenzo.core.shared.keys import PubkeyHex
+from forenzo.core.shared.keys import EventIdHex, PubkeyHex
 
 
 class PostType(Enum):
@@ -14,7 +14,7 @@ class PostType(Enum):
 
 @dataclass(frozen=True, slots=True)
 class EventView:
-    event_id: str
+    event_id: EventIdHex
     author: PubkeyHex
     created_at: int
     content: str

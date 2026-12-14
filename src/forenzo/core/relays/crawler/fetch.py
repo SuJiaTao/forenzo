@@ -11,7 +11,7 @@ from forenzo.core.relays.crawler.constants import LIST_TAG_NAMES, NIP11_HEADERS,
 from forenzo.core.relays.crawler.url import normalize_relay_url
 from forenzo.core.relays.model import ListKind, ListPage, RejectReason, RelayInfo, RelayList, RelayUrl
 from forenzo.core.relays.rejection import classify_relay_rejection
-from forenzo.core.shared.keys import read_pubkey_hex
+from forenzo.core.shared.keys import read_event_id_hex, read_pubkey_hex
 
 
 async def fetch_relay_list_page(reader: RelayReader, until: int | None, limit: int, timeout_s: float) -> ListPage:
@@ -36,7 +36,7 @@ def is_transient_error(error: str) -> bool:
 
 def _build_list_page(events: list[ns.Event], error: str | None) -> ListPage:
     return ListPage(
-        event_ids=frozenset(event.id().to_hex() for event in events),
+        event_ids=frozenset(read_event_id_hex(event.id()) for event in events),
         lists=tuple(relay_list for event in events if (relay_list := _parse_relay_list(event)) is not None),
         oldest=min((event.created_at().as_secs() for event in events), default=None),
         error=error,
@@ -51,7 +51,7 @@ def _parse_relay_list(event: ns.Event) -> RelayList | None:
     tag_name = LIST_TAG_NAMES[kind]
     raw = (values[1] for tag in event.tags() if len(values := tag.to_vec()) > 1 and values[0] == tag_name)
     urls = tuple(dict.fromkeys(url for value in raw if (url := normalize_relay_url(value)) is not None))
-    return RelayList(event_id=event.id().to_hex(), author=read_pubkey_hex(event.author()), kind=kind, urls=urls)
+    return RelayList(event_id=read_event_id_hex(event.id()), author=read_pubkey_hex(event.author()), kind=kind, urls=urls)
 
 
 def _request_relay_info(url: RelayUrl, timeout_s: float) -> RelayInfo | None:

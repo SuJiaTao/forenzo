@@ -41,6 +41,7 @@ from forenzo.core.relays.model import (
     StopReason,
 )
 from forenzo.core.shared.cancellation import CancelToken
+from forenzo.core.shared.keys import EventIdHex
 from forenzo.core.shared.workers import drain_work_queue
 
 _log = logging.getLogger(__name__)
@@ -214,7 +215,7 @@ class _CrawlRun:
             attempt += 1
 
     async def _page_relay_lists(self, node: NodeDiscovered, reader: RelayReader, attempts: int) -> ListFetch:
-        seen_ids: set[str] = set()
+        seen_ids: set[EventIdHex] = set()
         until: int | None = None
         dry_pages = 0
         for _ in range(self._config.max_pages_per_relay):

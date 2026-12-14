@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum, auto
 from typing import NewType
 
-from forenzo.core.shared.keys import PubkeyHex
+from forenzo.core.shared.keys import EventIdHex, PubkeyHex
 
 RelayUrl = NewType("RelayUrl", str)
 type RelayDepths = Mapping[RelayUrl, int]
@@ -171,7 +171,7 @@ class CrawlConfig:
 
 @dataclass(frozen=True, slots=True)
 class RelayList:
-    event_id: str
+    event_id: EventIdHex
     author: PubkeyHex
     kind: ListKind
     urls: tuple[RelayUrl, ...]
@@ -179,7 +179,7 @@ class RelayList:
 
 @dataclass(frozen=True, slots=True)
 class ListPage:
-    event_ids: frozenset[str]
+    event_ids: frozenset[EventIdHex]
     lists: tuple[RelayList, ...]
     oldest: int | None
     error: str | None
