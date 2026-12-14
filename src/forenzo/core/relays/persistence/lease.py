@@ -13,7 +13,7 @@ class RelayDatabaseBusyError(RuntimeError):
 
 @contextmanager
 def acquire_relay_database_write_lease(path: Path) -> Generator[None]:
-    lease = _get_relay_store_write_lease(path)
+    lease = _get_relay_database_write_lease(path)
     if not lease.acquire(blocking=False):
         raise RelayDatabaseBusyError(f"relay store {path} is already being written")
     try:
@@ -22,6 +22,6 @@ def acquire_relay_database_write_lease(path: Path) -> Generator[None]:
         lease.release()
 
 
-def _get_relay_store_write_lease(path: Path) -> threading.Lock:
+def _get_relay_database_write_lease(path: Path) -> threading.Lock:
     with _lease_registry_lock:
         return _write_leases.setdefault(path.resolve(), threading.Lock())

@@ -5,7 +5,6 @@ from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from forenzo.core.relays.store.paths import resolve_data_dir
 from forenzo.core.settings.constants import (
     DELETE_SETTING_SQL,
     MIGRATIONS,
@@ -14,12 +13,13 @@ from forenzo.core.settings.constants import (
     SETTINGS_DATABASE_LABEL,
     SETTINGS_FILE_NAME,
 )
+from forenzo.core.shared.paths import resolve_data_dir
 from forenzo.core.shared.sqlite import migrate_sqlite_schema
 
 _log = logging.getLogger(__name__)
 
 
-class SettingsStore:
+class SettingsDatabase:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
 
@@ -43,11 +43,11 @@ def resolve_settings_database_path() -> Path:
 
 
 @contextmanager
-def open_settings_store(path: Path) -> Generator[SettingsStore]:
+def open_settings_database(path: Path) -> Generator[SettingsDatabase]:
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
     try:
         migrate_sqlite_schema(connection, MIGRATIONS, SETTINGS_DATABASE_LABEL)
-        yield SettingsStore(connection)
+        yield SettingsDatabase(connection)
     finally:
         connection.close()

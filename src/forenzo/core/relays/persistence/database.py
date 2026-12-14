@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from forenzo.core.relays.model import FetchStatus, ListKind, RelayCheck, RelayInfo, RelayRecord, RelayUrl
-from forenzo.core.relays.store.constants import (
+from forenzo.core.relays.persistence.constants import (
     DELETE_RECORDS_SQL,
     DELETE_URL_SQL,
     MIGRATIONS,

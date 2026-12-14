@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QListView,
 from forenzo.core.relays.model import RelayUrl, RelayVerdict
 from forenzo.core.relays.service.model import ServiceStatus
 from forenzo.core.relays.service.settings import load_refresh_settings, save_refresh_settings
-from forenzo.core.settings.store import resolve_settings_database_path
+from forenzo.core.settings.database import resolve_settings_database_path
 from forenzo.gui.relays.constants import (
     CLEAR_ALL_BUTTON_TEXT,
     CLEAR_DIALOG_TEXT,

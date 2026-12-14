@@ -7,9 +7,10 @@ from PySide6.QtWidgets import QMainWindow, QSplitter, QTabWidget
 
 from forenzo.core.logs.constants import DISPLAYED_LOGGER_NAMES
 from forenzo.core.relays.index import load_relay_index
-from forenzo.core.relays.store.paths import resolve_relay_database_path
+from forenzo.core.relays.persistence.paths import resolve_relay_database_path
 from forenzo.core.relays.usability import build_default_usability_rules
-from forenzo.core.users.index import UserIndex
+from forenzo.core.users.index import load_user_index
+from forenzo.core.users.persistence.paths import resolve_user_database_path
 from forenzo.gui.app.constants import (
     EVENTS_TAB_TITLE,
     LOG_MAX_HEIGHT_FRACTION,
@@ -38,9 +39,10 @@ class MainWindow(QMainWindow):
         self.resize(int(available.width() * WINDOW_SCREEN_FRACTION), int(available.height() * WINDOW_SCREEN_FRACTION))
         self.move(available.center() - self.rect().center())
         relays = RelayStore(load_relay_index(resolve_relay_database_path(), build_default_usability_rules()))
-        users = UserStore(UserIndex())
+        user_database_path = resolve_user_database_path()
+        users = UserStore(load_user_index(user_database_path))
         self._relay_service = RelayServiceController(relays)
-        self._user_service = UserService(relays, users)
+        self._user_service = UserService(relays, users, user_database_path)
         self._panel = RelayPanel(relays, self._relay_service)
         self._events = EventPanel(relays)
         self._users = UserPanel(relays, users, self._user_service)

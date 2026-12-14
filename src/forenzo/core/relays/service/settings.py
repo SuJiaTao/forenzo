@@ -4,14 +4,14 @@ from pathlib import Path
 
 from forenzo.core.relays.service.constants import REFRESH_SETTING_LIMITS, REFRESH_SETTINGS_KEY_PREFIX
 from forenzo.core.relays.service.model import RefreshSettings
-from forenzo.core.settings.store import open_settings_store
+from forenzo.core.settings.database import open_settings_database
 
 _log = logging.getLogger(__name__)
 
 
 def load_refresh_settings(path: Path) -> RefreshSettings:
-    with open_settings_store(path) as store:
-        values = store.load_setting_values()
+    with open_settings_database(path) as database:
+        values = database.load_setting_values()
     defaults = RefreshSettings()
     chosen: dict[str, object] = {}
     for field in fields(RefreshSettings):
@@ -36,8 +36,8 @@ def save_refresh_settings(path: Path, settings: RefreshSettings) -> None:
             reset.append(key)
         else:
             changed[key] = value
-    with open_settings_store(path) as store:
-        store.write_setting_values(changed, reset)
+    with open_settings_database(path) as database:
+        database.write_setting_values(changed, reset)
 
 
 def is_valid_refresh_setting(name: str, value: object, default: object) -> bool:

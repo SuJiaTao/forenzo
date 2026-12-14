@@ -57,6 +57,9 @@ class UserSampleStrategy(SampleStrategy):
         )
         return resolved + relay_lists, profile_error or note_error
 
+    def find_author_relay(self, author: PubkeyHex) -> RelayUrl:
+        return self._seen_notes[author][0]
+
     def find_missing_authors(self) -> list[PubkeyHex]:
         return [
             author

@@ -1,7 +1,5 @@
 from typing import Final
 
-DATA_DIR_ENV: Final = "FORENZO_DATA_DIR"
-APP_DIR_NAME: Final = "forenzo"
 DATABASE_FILE_NAME: Final = "directory.sqlite3"
 SELF_SOURCE: Final = "self"
 

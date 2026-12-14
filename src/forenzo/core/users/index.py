@@ -1,7 +1,10 @@
+from pathlib import Path
+
 from forenzo.core.fetch.constants import PROFILE_KIND
 from forenzo.core.fetch.model import Sighting
 from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.model import UserRecord
+from forenzo.core.users.persistence.database import open_user_database
 from forenzo.core.users.profile import read_event_kind, read_profile_created_at
 
 
@@ -14,6 +17,9 @@ class UserIndex:
 
     def find_user_record(self, pubkey: PubkeyHex) -> UserRecord | None:
         return self._records.get(pubkey)
+
+    def update_user_record(self, record: UserRecord) -> None:
+        self._records[record.pubkey] = record
 
     def record_user_sighting(self, sighting: Sighting, now: float) -> UserRecord | None:
         if read_event_kind(sighting.raw_json) != PROFILE_KIND:
@@ -48,3 +54,11 @@ class UserIndex:
         if current is None or read_profile_created_at(sighting.raw_json) > read_profile_created_at(current):
             record.relay_list_jsons[kind] = sighting.raw_json
         return record
+
+
+def load_user_index(path: Path) -> UserIndex:
+    user_index = UserIndex()
+    with open_user_database(path) as database:
+        for record in database.load_user_records():
+            user_index.update_user_record(record)
+    return user_index

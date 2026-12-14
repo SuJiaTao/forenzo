@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from forenzo.core.relays.model import RelayRecord, RelayUrl
-from forenzo.core.relays.store.database import open_relay_database
+from forenzo.core.relays.persistence.database import open_relay_database
 
 
 class RelayRecordWriter:
@@ -22,9 +22,9 @@ class RelayRecordWriter:
         self._queue.put(None)
 
     def write_relay_records_until_closed(self, path: Path) -> None:
-        with open_relay_database(path) as store:
+        with open_relay_database(path) as database:
             for batch in self._collect_relay_record_batches():
-                store.save_relay_records(batch)
+                database.save_relay_records(batch)
 
     def _collect_relay_record_batches(self) -> Iterator[list[RelayRecord]]:
         while True:

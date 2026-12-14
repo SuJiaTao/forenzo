@@ -5,8 +5,8 @@ from types import MappingProxyType
 
 from forenzo.core.relays.crawler.url import normalize_relay_url
 from forenzo.core.relays.model import RelayRecord, RelayUrl, RelayVerdict, RelayVerdictChange, UsabilityRules
-from forenzo.core.relays.store.database import open_relay_database
-from forenzo.core.relays.store.lease import acquire_relay_database_write_lease
+from forenzo.core.relays.persistence.database import open_relay_database
+from forenzo.core.relays.persistence.lease import acquire_relay_database_write_lease
 from forenzo.core.relays.usability import classify_relay_usability
 
 _log = logging.getLogger(__name__)
@@ -53,11 +53,11 @@ class RelayIndex:
 
 def load_relay_index(path: Path, rules: UsabilityRules) -> RelayIndex:
     relay_index = RelayIndex(rules)
-    with acquire_relay_database_write_lease(path), open_relay_database(path) as store:
-        records = store.load_relay_records()
+    with acquire_relay_database_write_lease(path), open_relay_database(path) as database:
+        records = database.load_relay_records()
         invalid = {url for url in records if normalize_relay_url(url) != url}
         if invalid:
-            store.delete_relay_urls(invalid)
+            database.delete_relay_urls(invalid)
             _log.info("purged %d invalid relay urls", len(invalid))
         for url, record in records.items():
             if url not in invalid:
@@ -66,14 +66,14 @@ def load_relay_index(path: Path, rules: UsabilityRules) -> RelayIndex:
 
 
 def clear_relay_index(path: Path, relay_index: RelayIndex) -> None:
-    with acquire_relay_database_write_lease(path), open_relay_database(path) as store:
-        store.delete_relay_records()
+    with acquire_relay_database_write_lease(path), open_relay_database(path) as database:
+        database.delete_relay_records()
     relay_index.clear_relay_records()
 
 
 def clear_pending_relay_index(path: Path, relay_index: RelayIndex) -> None:
     urls = list(relay_index.select_relay_records_by_verdict(RelayVerdict.PENDING))
-    with acquire_relay_database_write_lease(path), open_relay_database(path) as store:
-        store.delete_relay_urls(urls)
+    with acquire_relay_database_write_lease(path), open_relay_database(path) as database:
+        database.delete_relay_urls(urls)
     relay_index.remove_relay_records(urls)
     _log.info("cleared %d pending relays", len(urls))

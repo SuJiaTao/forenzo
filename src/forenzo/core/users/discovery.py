@@ -15,7 +15,7 @@ from forenzo.core.users.constants import HYDRATION_KINDS
 from forenzo.core.users.model import UnresolvedAuthor
 from forenzo.core.users.plans import build_hydration_plan
 from forenzo.core.users.profile import is_bot_profile, read_event_kind
-from forenzo.core.users.strategy import build_user_sample_strategy
+from forenzo.core.users.strategy import UserSampleStrategy, build_user_sample_strategy
 
 _log = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ def start_user_discovery(
     urls: Sequence[RelayUrl],
     indexers: Sequence[RelayUrl],
     config: SamplerConfig,
-    known_keys: frozenset[str],
+    known_keys: frozenset[PubkeyHex],
     on_sighting: SightingCallback,
     token: CancelToken,
 ) -> Future[tuple[UnresolvedAuthor, ...] | None]:
@@ -35,23 +35,24 @@ async def discover_users(
     urls: Sequence[RelayUrl],
     indexers: Sequence[RelayUrl],
     config: SamplerConfig,
-    known_keys: frozenset[str],
+    known_keys: frozenset[PubkeyHex],
     on_sighting: SightingCallback,
     token: CancelToken,
 ) -> tuple[UnresolvedAuthor, ...]:
     strategy = build_user_sample_strategy(config.crawl)
     await sample_relays(urls, config, strategy, known_keys, on_sighting, token)
-    missing = strategy.find_missing_authors()
+    missing = [author for author in strategy.find_missing_authors() if author not in known_keys]
     hydrated_profiles: set[PubkeyHex] = set()
     if missing and indexers and not token.is_soft_cancel_requested:
-        hydrated_profiles = await _hydrate_missing_authors(missing, indexers, config, on_sighting, token)
-    return strategy.find_unresolved_authors(hydrated_profiles)
+        hydrated_profiles = await _hydrate_missing_authors(missing, indexers, config, strategy, on_sighting, token)
+    return strategy.find_unresolved_authors(hydrated_profiles | known_keys)
 
 
 async def _hydrate_missing_authors(
     missing: Sequence[PubkeyHex],
     indexers: Sequence[RelayUrl],
     config: SamplerConfig,
+    strategy: UserSampleStrategy,
     on_sighting: SightingCallback,
     token: CancelToken,
 ) -> set[PubkeyHex]:
@@ -59,6 +60,6 @@ async def _hydrate_missing_authors(
     fetched = await fetch_author_events(build_hydration_plan(missing, indexers), query, config.crawl, token)
     hydrated = [event for event in fetched if not is_bot_profile(event.raw_json)]
     for event in sorted(hydrated, key=lambda event: read_event_kind(event.raw_json) != PROFILE_KIND):
-        on_sighting(Sighting(event.author, event.relay_url, event.raw_json))
+        on_sighting(Sighting(event.author, strategy.find_author_relay(event.author), event.raw_json))
     _log.info("hydration: %d missing authors, %d events", len(missing), len(hydrated))
     return {event.author for event in fetched if read_event_kind(event.raw_json) == PROFILE_KIND}

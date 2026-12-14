@@ -48,7 +48,7 @@ class UserPanel(QWidget):
         self._collect_button = HeaderButton(COLLECT_BUTTON_TEXT)
         self._collect_button.clicked.connect(self._service.request_more_users)
         self._clear_button = HeaderButton(CLEAR_BUTTON_TEXT)
-        self._clear_button.clicked.connect(self._clear_user_cards)
+        self._clear_button.clicked.connect(self._service.clear_user_records)
         header = QHBoxLayout()
         header.setSpacing(LAYOUT_GAP)
         header.addWidget(self._collect_button)
@@ -73,6 +73,7 @@ class UserPanel(QWidget):
         layout.setSpacing(LAYOUT_GAP)
         layout.addLayout(header)
         layout.addWidget(self._scroll, 1)
+        self._show_user_change(StoreChange(upserted=self._users.snapshot_user_keys()))
 
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:
@@ -122,9 +123,6 @@ class UserPanel(QWidget):
             self._grid.addWidget(card, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
         for column in range(self._grid.columnCount()):
             self._grid.setColumnStretch(column, 1 if column < columns else 0)
-
-    def _clear_user_cards(self) -> None:
-        self._users.clear_user_records()
 
     def _remove_user_cards(self, pubkeys: Iterable[PubkeyHex]) -> None:
         for pubkey in pubkeys:

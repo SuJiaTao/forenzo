@@ -7,6 +7,8 @@ from pathlib import Path
 from forenzo.core.relays.crawler.crawl import build_default_config, crawl_relays
 from forenzo.core.relays.crawler.url import normalize_relay_url
 from forenzo.core.relays.model import CrawlConfig, RelayRecord, RelayUrl
+from forenzo.core.relays.persistence.database import open_relay_database
+from forenzo.core.relays.persistence.writer import RelayRecordWriter
 from forenzo.core.relays.records import apply_crawl_event_to_records
 from forenzo.core.relays.service.constants import (
     BOOTSTRAP_SEEDS,
@@ -15,8 +17,6 @@ from forenzo.core.relays.service.constants import (
 from forenzo.core.relays.service.goals import build_refresh_stop_predicate
 from forenzo.core.relays.service.model import RefreshConfig, RefreshPlan, RefreshSettings, RefreshUpdate, RefreshUpdateCallback
 from forenzo.core.relays.service.plans import DrainPlan, FrontierPlan, HealthPlan, SeedPlan
-from forenzo.core.relays.store.database import open_relay_database
-from forenzo.core.relays.store.writer import RelayRecordWriter
 from forenzo.core.relays.usability import build_default_usability_rules
 from forenzo.core.shared.cancellation import CancelToken
 
@@ -87,5 +87,5 @@ async def run_refresh_batch(
 
 
 def load_relay_records(path: Path) -> dict[RelayUrl, RelayRecord]:
-    with open_relay_database(path) as store:
-        return store.load_relay_records()
+    with open_relay_database(path) as database:
+        return database.load_relay_records()
