@@ -35,6 +35,7 @@ class FeedPanel(QWidget):
             extendable=True,
         )
         self._pager.end_reached.connect(self._feed.reveal_more_events)
+        self._pager.page_changed.connect(self._feed.show_feed_page)
         header = QHBoxLayout()
         header.setSpacing(LAYOUT_GAP)
         header.addWidget(self._status_label)

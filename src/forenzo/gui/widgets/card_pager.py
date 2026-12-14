@@ -23,6 +23,7 @@ from forenzo.gui.widgets.constants import (
 
 class CardPager[K](QWidget):
     end_reached = Signal()
+    page_changed = Signal(int)
 
     def __init__(
         self,
@@ -99,6 +100,7 @@ class CardPager[K](QWidget):
 
     def _show_page(self, page: int) -> None:
         self._page = page
+        self.page_changed.emit(page)
         self._scroll.verticalScrollBar().setValue(0)
         self._lay_out_page_cards()
 

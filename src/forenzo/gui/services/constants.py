@@ -3,4 +3,4 @@ from typing import Final
 UPDATE_FLUSH_INTERVAL_MS: Final = 100
 USER_BASE_RETRY_MS: Final = 60_000
 FEED_REVEAL_COUNT: Final = 50
-FEED_BUFFER_MIN: Final = 20
+FEED_PAGES_AHEAD: Final = 2
