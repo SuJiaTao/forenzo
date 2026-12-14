@@ -19,7 +19,6 @@ CARD_PADDING: Final = 8
 CARD_SPACING: Final = 12
 IDENTICON_OBJECT_NAME: Final = "identicon"
 FIELD_TABLE_OBJECT_NAME: Final = "fieldTable"
-CARD_OVERLAY_GAP: Final = 4
 NAME_COLOR_STYLE: Final = "color: {color};"
 CARD_OBJECT_NAME: Final = "card"
 PAGE_BAR_OBJECT_NAME: Final = "pageBar"

@@ -11,7 +11,7 @@ from forenzo.core.shared.keys import EventIdHex, PubkeyHex
 
 @dataclass(frozen=True, slots=True)
 class Sighting:
-    key: str
+    key: PubkeyHex
     relay_url: RelayUrl
     raw_json: str
 
@@ -32,7 +32,7 @@ type SampleFetcher = Callable[[RelayUrl, RelayReader, SlotWaiter], Awaitable[tup
 class SampleStrategy(Protocol):
     async def fetch_relay_samples(self, url: RelayUrl, reader: RelayReader, wait_for_slot: SlotWaiter) -> tuple[list[ns.Event], str | None]: ...
 
-    def read_sample_key(self, event: ns.Event) -> str: ...
+    def read_sample_key(self, event: ns.Event) -> PubkeyHex: ...
 
 
 @dataclass(frozen=True, slots=True)

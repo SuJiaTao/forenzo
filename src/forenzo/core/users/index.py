@@ -25,7 +25,7 @@ class UserIndex:
         if read_event_kind(sighting.raw_json) != PROFILE_KIND:
             return self._record_relay_list(sighting)
         created_at = read_profile_created_at(sighting.raw_json)
-        pubkey = PubkeyHex(sighting.key)
+        pubkey = sighting.key
         record = self._records.get(pubkey)
         if record is None:
             record = UserRecord(pubkey, sighting.raw_json, created_at, [], now, now, 0)
@@ -46,7 +46,7 @@ class UserIndex:
         self._records.clear()
 
     def _record_relay_list(self, sighting: Sighting) -> UserRecord | None:
-        record = self._records.get(PubkeyHex(sighting.key))
+        record = self._records.get(sighting.key)
         if record is None:
             return None
         kind = read_event_kind(sighting.raw_json)

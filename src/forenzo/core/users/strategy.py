@@ -95,8 +95,8 @@ class UserSampleStrategy(SampleStrategy):
         self._listed_authors.update(read_pubkey_hex(event.author()) for event in relay_lists if event.kind().as_u16() == ListKind.RELAY_LIST)
 
     @override
-    def read_sample_key(self, event: ns.Event) -> str:
-        return event.author().to_hex()
+    def read_sample_key(self, event: ns.Event) -> PubkeyHex:
+        return read_pubkey_hex(event.author())
 
 
 def build_user_sample_strategy(crawl: CrawlConfig) -> UserSampleStrategy:

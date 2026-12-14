@@ -17,6 +17,7 @@ from forenzo.core.relays.crawler.crawl import build_default_config
 from forenzo.core.relays.crawler.scheduler import HostScheduler
 from forenzo.core.relays.model import RelayUrl
 from forenzo.core.shared.cancellation import CancelToken
+from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.shared.workers import drain_work_queue
 
 _log = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ def start_relay_sampling(
     urls: Sequence[RelayUrl],
     config: SamplerConfig,
     strategy: SampleStrategy,
-    known_keys: frozenset[str],
+    known_keys: frozenset[PubkeyHex],
     on_sighting: SightingCallback,
     token: CancelToken,
 ) -> Future[None]:
@@ -51,7 +52,7 @@ async def sample_relays(
     urls: Sequence[RelayUrl],
     config: SamplerConfig,
     strategy: SampleStrategy,
-    known_keys: frozenset[str],
+    known_keys: frozenset[PubkeyHex],
     on_sighting: SightingCallback,
     token: CancelToken,
 ) -> None:
@@ -65,7 +66,7 @@ async def sample_relays(
 
 class _SampleRun:
     def __init__(
-        self, config: SamplerConfig, strategy: SampleStrategy, known_keys: frozenset[str], on_sighting: SightingCallback, token: CancelToken
+        self, config: SamplerConfig, strategy: SampleStrategy, known_keys: frozenset[PubkeyHex], on_sighting: SightingCallback, token: CancelToken
     ) -> None:
         self._config = config
         self._strategy = strategy
@@ -76,7 +77,7 @@ class _SampleRun:
         token.add_soft_cancel_callback(self._stopping.set)
         crawl = config.crawl
         self._scheduler = HostScheduler(crawl.min_interval_s, crawl.base_backoff_s, crawl.max_backoff_s, crawl.max_host_timeouts, self._stopping)
-        self._seen_keys: set[str] = set()
+        self._seen_keys: set[PubkeyHex] = set()
         self._new_count = 0
         self._forged = 0
 
