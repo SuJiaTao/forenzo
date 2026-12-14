@@ -3,13 +3,14 @@ import json
 import nostr_sdk as ns
 
 from forenzo.core.events.constants import AGE_UNITS, ELLIPSIS, JSON_INDENT, NPUB_HEAD_LENGTH, NPUB_TAIL_LENGTH
+from forenzo.core.shared.keys import PubkeyHex
 
 
-def format_npub(author: bytes) -> str:
-    return ns.PublicKey.from_bytes(author).to_bech32()
+def format_npub(author: PubkeyHex) -> str:
+    return ns.PublicKey.parse(author).to_bech32()
 
 
-def format_short_npub(author: bytes) -> str:
+def format_short_npub(author: PubkeyHex) -> str:
     npub = format_npub(author)
     return f"{npub[:NPUB_HEAD_LENGTH]}{ELLIPSIS}{npub[-NPUB_TAIL_LENGTH:]}"
 

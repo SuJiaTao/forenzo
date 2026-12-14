@@ -18,6 +18,7 @@ from forenzo.core.sampler.constants import (
     SAMPLE_WINDOW_S,
 )
 from forenzo.core.sampler.model import SampleStrategy, SlotWaiter
+from forenzo.core.shared.keys import PubkeyHex, read_pubkey_hex
 
 _log = logging.getLogger(__name__)
 
@@ -51,10 +52,10 @@ class UserSampleStrategy(SampleStrategy):
         self._note_query = _build_recent_filter((NOTE_KIND,), window_s, page_size)
         self._page_timeout_s = page_timeout_s
         self._followup_urls = followup_urls
-        self._seen_authors: dict[str, ns.PublicKey] = {}
-        self._profiled_authors: set[str] = set()
-        self._listed_authors: set[str] = set()
-        self._bot_authors: set[str] = set()
+        self._seen_authors: dict[PubkeyHex, ns.PublicKey] = {}
+        self._profiled_authors: set[PubkeyHex] = set()
+        self._listed_authors: set[PubkeyHex] = set()
+        self._bot_authors: set[PubkeyHex] = set()
 
     @property
     @override
@@ -65,7 +66,7 @@ class UserSampleStrategy(SampleStrategy):
     async def fetch_relay_samples(self, url: RelayUrl, reader: RelayReader, wait_for_slot: SlotWaiter) -> tuple[list[ns.Event], str | None]:
         await wait_for_slot()
         notes, note_error = await reader.fetch_event_page(self._note_query, self._page_timeout_s)
-        authors = {note.author().to_hex(): note.author() for note in notes}
+        authors = {read_pubkey_hex(note.author()): note.author() for note in notes}
         if not authors:
             return [], note_error
         self._seen_authors.update(authors)
@@ -74,7 +75,7 @@ class UserSampleStrategy(SampleStrategy):
         profiles, profile_error = await reader.fetch_event_page(profile_query, self._page_timeout_s)
         newest = _select_newest_profiles(profiles)
         resolved = self._record_author_profiles(newest)
-        unresolved = len(authors.keys() - {profile.author().to_hex() for profile in newest})
+        unresolved = len(authors.keys() - {read_pubkey_hex(profile.author()) for profile in newest})
         relay_lists: list[ns.Event] = []
         if resolved:
             await wait_for_slot()
@@ -114,7 +115,7 @@ class UserSampleStrategy(SampleStrategy):
     def _record_author_profiles(self, profiles: list[ns.Event]) -> list[ns.Event]:
         resolved: list[ns.Event] = []
         for profile in profiles:
-            author = profile.author().to_hex()
+            author = read_pubkey_hex(profile.author())
             self._profiled_authors.add(author)
             if _read_profile_object(profile).get("bot") is True:
                 self._bot_authors.add(author)
@@ -123,7 +124,7 @@ class UserSampleStrategy(SampleStrategy):
         return resolved
 
     def _record_author_relay_lists(self, relay_lists: list[ns.Event]) -> None:
-        self._listed_authors.update(event.author().to_hex() for event in relay_lists if event.kind().as_u16() == ListKind.RELAY_LIST)
+        self._listed_authors.update(read_pubkey_hex(event.author()) for event in relay_lists if event.kind().as_u16() == ListKind.RELAY_LIST)
 
     def _find_missing_authors(self) -> list[ns.PublicKey]:
         return [
@@ -151,9 +152,9 @@ def _build_recent_filter(kinds: tuple[int, ...], window_s: int, page_size: int) 
 
 
 def _select_newest_profiles(profiles: list[ns.Event]) -> list[ns.Event]:
-    newest: dict[str, ns.Event] = {}
+    newest: dict[PubkeyHex, ns.Event] = {}
     for profile in profiles:
-        author = profile.author().to_hex()
+        author = read_pubkey_hex(profile.author())
         current = newest.get(author)
         if _read_profile_object(profile) and (current is None or profile.created_at().as_secs() > current.created_at().as_secs()):
             newest[author] = profile
@@ -161,9 +162,9 @@ def _select_newest_profiles(profiles: list[ns.Event]) -> list[ns.Event]:
 
 
 def _select_newest_relay_lists(events: list[ns.Event]) -> list[ns.Event]:
-    newest: dict[tuple[str, int], ns.Event] = {}
+    newest: dict[tuple[PubkeyHex, int], ns.Event] = {}
     for event in events:
-        key = (event.author().to_hex(), event.kind().as_u16())
+        key = (read_pubkey_hex(event.author()), event.kind().as_u16())
         current = newest.get(key)
         if current is None or event.created_at().as_secs() > current.created_at().as_secs():
             newest[key] = event

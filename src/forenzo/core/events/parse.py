@@ -3,6 +3,7 @@ from typing import cast
 
 from forenzo.core.events.constants import CLIENT_NAME_MAX_LENGTH, MEDIA_URL_PATTERN, QUOTE_URI_PREFIXES
 from forenzo.core.events.model import EventView, PostType
+from forenzo.core.shared.keys import PubkeyHex
 
 
 def parse_event_view(raw_json: str) -> EventView:
@@ -12,7 +13,7 @@ def parse_event_view(raw_json: str) -> EventView:
     client = _find_tag_value(tags, "client")
     return EventView(
         event_id=_read_string(event.get("id")),
-        author=bytes.fromhex(_read_string(event.get("pubkey"))),
+        author=PubkeyHex(_read_string(event.get("pubkey"))),
         created_at=_read_integer(event.get("created_at")),
         content=content,
         tags=tags,

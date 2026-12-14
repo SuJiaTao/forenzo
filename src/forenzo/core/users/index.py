@@ -1,27 +1,29 @@
 from forenzo.core.sampler.constants import PROFILE_KIND
 from forenzo.core.sampler.model import Sighting
+from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.profile import read_event_kind, read_profile_created_at
 
 
 class UserIndex:
     def __init__(self) -> None:
-        self._records: dict[str, UserRecord] = {}
+        self._records: dict[PubkeyHex, UserRecord] = {}
 
-    def snapshot_user_keys(self) -> frozenset[str]:
+    def snapshot_user_keys(self) -> frozenset[PubkeyHex]:
         return frozenset(self._records)
 
-    def find_user_record(self, pubkey: str) -> UserRecord | None:
+    def find_user_record(self, pubkey: PubkeyHex) -> UserRecord | None:
         return self._records.get(pubkey)
 
     def record_user_sighting(self, sighting: Sighting, now: float) -> UserRecord | None:
         if read_event_kind(sighting.raw_json) != PROFILE_KIND:
             return self._record_relay_list(sighting)
         created_at = read_profile_created_at(sighting.raw_json)
-        record = self._records.get(sighting.key)
+        pubkey = PubkeyHex(sighting.key)
+        record = self._records.get(pubkey)
         if record is None:
-            record = UserRecord(sighting.key, sighting.raw_json, created_at, [], now, now, 0)
-            self._records[sighting.key] = record
+            record = UserRecord(pubkey, sighting.raw_json, created_at, [], now, now, 0)
+            self._records[pubkey] = record
         elif created_at > record.profile_created_at:
             record.profile_json = sighting.raw_json
             record.profile_created_at = created_at
@@ -38,7 +40,7 @@ class UserIndex:
         self._records.clear()
 
     def _record_relay_list(self, sighting: Sighting) -> UserRecord | None:
-        record = self._records.get(sighting.key)
+        record = self._records.get(PubkeyHex(sighting.key))
         if record is None:
             return None
         kind = read_event_kind(sighting.raw_json)

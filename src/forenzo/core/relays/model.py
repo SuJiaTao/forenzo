@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum, auto
 from typing import NewType
 
+from forenzo.core.shared.keys import PubkeyHex
+
 RelayUrl = NewType("RelayUrl", str)
 type RelayDepths = Mapping[RelayUrl, int]
 
@@ -170,7 +172,7 @@ class CrawlConfig:
 @dataclass(frozen=True, slots=True)
 class RelayList:
     event_id: str
-    author: str
+    author: PubkeyHex
     kind: ListKind
     urls: tuple[RelayUrl, ...]
 

@@ -62,6 +62,6 @@ def _build_card_header(view: EventView, now: int) -> QWidget:
     layout = QHBoxLayout(header)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(LAYOUT_GAP)
-    layout.addWidget(build_identicon_label(TRUCHET_IDENTICON_STYLE, view.author, IDENTICON_SIZE))
+    layout.addWidget(build_identicon_label(TRUCHET_IDENTICON_STYLE, bytes.fromhex(view.author), IDENTICON_SIZE))
     layout.addWidget(title)
     return header

@@ -3,6 +3,7 @@ from typing import cast
 
 from forenzo.core.events.format import format_short_npub
 from forenzo.core.media.url import is_fetchable_media_url
+from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.shared.text import sanitize_display_text, sanitize_inline_text
 from forenzo.core.users.constants import (
     ABOUT_FIELD,
@@ -41,7 +42,7 @@ def read_display_name(raw_json: str) -> str:
         if isinstance(value, str) and (name := sanitize_inline_text(value)[:DISPLAY_NAME_MAX_LENGTH]):
             return name
     pubkey = event.get("pubkey")
-    return format_short_npub(bytes.fromhex(pubkey if isinstance(pubkey, str) else ""))
+    return format_short_npub(PubkeyHex(pubkey if isinstance(pubkey, str) else ""))
 
 
 def read_profile_summary(raw_json: str) -> ProfileSummary:

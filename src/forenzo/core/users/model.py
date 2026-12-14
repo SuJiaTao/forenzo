@@ -1,11 +1,12 @@
 from dataclasses import dataclass, field
 
 from forenzo.core.relays.model import RelayUrl
+from forenzo.core.shared.keys import PubkeyHex
 
 
 @dataclass(slots=True)
 class UserRecord:
-    pubkey: str
+    pubkey: PubkeyHex
     profile_json: str
     profile_created_at: int
     relay_urls: list[RelayUrl]

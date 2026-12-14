@@ -29,7 +29,7 @@ class UserCard(Card):
         pubkey = bytes.fromhex(record.pubkey)
         base = TRUCHET_IDENTICON_STYLE.derive_identicon_drawing(pubkey).base
         title = TitleBlock()
-        title.setToolTip(format_npub(pubkey))
+        title.setToolTip(format_npub(record.pubkey))
         media_button = MediaFetchButton()
         fields_view = ProfileFieldsView(describe_relay)
         body = JsonSwitchView(fields_view)

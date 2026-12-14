@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QScrollArea, QVB
 from forenzo.core.relays.glyph import pick_relay_glyph
 from forenzo.core.relays.model import RelayUrl
 from forenzo.core.relays.summary import read_relay_name
+from forenzo.core.shared.keys import PubkeyHex
 from forenzo.gui.media.fetcher import MediaFetcher
 from forenzo.gui.relays.relay_list.format import format_relay_label
 from forenzo.gui.relays.relay_strip import RelayLabel
@@ -33,7 +34,7 @@ class UserPanel(QWidget):
         self._users.changed.connect(self._show_user_change)
         self._discovery = discovery
         self._discovery.state_changed.connect(self._show_discovery_state)
-        self._cards: dict[str, UserCard] = {}
+        self._cards: dict[PubkeyHex, UserCard] = {}
         self._media_fetcher = MediaFetcher(self)
         self._layout_timer = QTimer(self)
         self._layout_timer.setSingleShot(True)
@@ -79,7 +80,7 @@ class UserPanel(QWidget):
         self._collect_button.setEnabled(not running)
         self._clear_button.setEnabled(not running)
 
-    def _show_user_change(self, change: StoreChange[str]) -> None:
+    def _show_user_change(self, change: StoreChange[PubkeyHex]) -> None:
         if change.cleared:
             self._remove_user_cards(set(self._cards))
         self._remove_user_cards(change.removed)
@@ -110,7 +111,7 @@ class UserPanel(QWidget):
     def _clear_user_cards(self) -> None:
         self._users.clear_user_records()
 
-    def _remove_user_cards(self, pubkeys: Iterable[str]) -> None:
+    def _remove_user_cards(self, pubkeys: Iterable[PubkeyHex]) -> None:
         for pubkey in pubkeys:
             if (card := self._cards.pop(pubkey, None)) is not None:
                 card.deleteLater()

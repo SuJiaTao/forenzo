@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from forenzo.core.relays.model import RelayUrl
+from forenzo.core.shared.keys import PubkeyHex
 
 
 class PostType(Enum):
@@ -14,7 +15,7 @@ class PostType(Enum):
 @dataclass(frozen=True, slots=True)
 class EventView:
     event_id: str
-    author: bytes
+    author: PubkeyHex
     created_at: int
     content: str
     tags: tuple[tuple[str, ...], ...]
@@ -26,4 +27,4 @@ class EventView:
 @dataclass(frozen=True, slots=True)
 class OutboxRequest:
     relay_url: RelayUrl
-    authors: tuple[str, ...]
+    authors: tuple[PubkeyHex, ...]

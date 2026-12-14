@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterable
 from forenzo.core.events.constants import OUTBOX_AUTHOR_CHUNK, OUTBOX_RELAYS_PER_AUTHOR
 from forenzo.core.events.model import OutboxRequest
 from forenzo.core.relays.model import RelayUrl
+from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.relay_lists import read_outbox_relay_urls
 
@@ -23,9 +24,9 @@ def _select_candidate_relay_urls(record: UserRecord, available: Collection[Relay
     return outbox or [url for url in record.relay_urls if url in available]
 
 
-def _cover_author_relays(candidates: dict[str, list[RelayUrl]]) -> dict[RelayUrl, list[str]]:
+def _cover_author_relays(candidates: dict[PubkeyHex, list[RelayUrl]]) -> dict[RelayUrl, list[PubkeyHex]]:
     needs = {pubkey: min(OUTBOX_RELAYS_PER_AUTHOR, len(urls)) for pubkey, urls in candidates.items()}
-    authors_by_relay: dict[RelayUrl, list[str]] = {}
+    authors_by_relay: dict[RelayUrl, list[PubkeyHex]] = {}
     while needs:
         counts = Counter(url for pubkey in needs for url in candidates[pubkey])
         url = counts.most_common(1)[0][0]

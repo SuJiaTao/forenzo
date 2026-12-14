@@ -3,6 +3,7 @@ from collections.abc import Iterable
 from PySide6.QtCore import QObject, Signal
 
 from forenzo.core.sampler.model import Sighting
+from forenzo.core.shared.keys import PubkeyHex
 from forenzo.core.users.index import UserIndex
 from forenzo.core.users.model import UserRecord
 from forenzo.gui.stores.model import StoreChange
@@ -15,10 +16,10 @@ class UserStore(QObject):
         super().__init__()
         self._index = index
 
-    def snapshot_user_keys(self) -> frozenset[str]:
+    def snapshot_user_keys(self) -> frozenset[PubkeyHex]:
         return self._index.snapshot_user_keys()
 
-    def find_user_record(self, pubkey: str) -> UserRecord | None:
+    def find_user_record(self, pubkey: PubkeyHex) -> UserRecord | None:
         return self._index.find_user_record(pubkey)
 
     def list_users_by_last_seen(self) -> list[UserRecord]:
@@ -32,4 +33,4 @@ class UserStore(QObject):
 
     def clear_user_records(self) -> None:
         self._index.clear_user_index()
-        self.changed.emit(StoreChange[str](cleared=True))
+        self.changed.emit(StoreChange[PubkeyHex](cleared=True))
