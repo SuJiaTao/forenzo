@@ -1,6 +1,6 @@
 import hashlib
 
-from forenzo.core.identicon.model import HsvColor
+from forenzo.core.shared.model import HsvColor
 
 
 def jitter_hsv_color(

@@ -3,7 +3,11 @@ import math
 from dataclasses import dataclass
 from typing import Final, override
 
-from forenzo.core.identicon.constants import (
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QPainter, QPolygonF
+
+from forenzo.core.shared.model import HsvColor
+from forenzo.gui.identicon.constants import (
     HSV_CHANNELS,
     LATTICE_ANGLE_BITS,
     LATTICE_BASE_SATURATION,
@@ -27,8 +31,8 @@ from forenzo.core.identicon.constants import (
     LATTICE_WAVE_FREQUENCIES,
     NIBBLE_LEVELS,
 )
-from forenzo.core.identicon.model import FilledPolygon, HsvColor, IdenticonDrawing
-from forenzo.core.identicon.style import IdenticonStyle
+from forenzo.gui.identicon.paint import convert_hsv_color
+from forenzo.gui.identicon.style import IdenticonStyle
 
 type _Point = tuple[float, float]
 type _Triangle = tuple[_Point, _Point, _Point]
@@ -70,18 +74,27 @@ class _HashBits:
 
 class LatticeIdenticonStyle(IdenticonStyle):
     @override
-    def derive_identicon_drawing(self, seed: bytes) -> IdenticonDrawing:
+    def derive_identicon_base(self, seed: bytes) -> HsvColor:
+        return _derive_lattice_base(_HashBits(hashlib.sha256(seed).digest()))
+
+    @override
+    def paint_identicon(self, painter: QPainter, seed: bytes) -> None:
         digest = hashlib.sha256(seed).digest()
         bits = _HashBits(digest)
-        base = HsvColor(
-            hue=bits.take_bits(LATTICE_HUE_BITS) / (1 << LATTICE_HUE_BITS),
-            saturation=bits.take_level(LATTICE_SATURATION_BITS, LATTICE_BASE_SATURATION),
-            value=bits.take_level(LATTICE_VALUE_BITS, LATTICE_BASE_VALUE),
-        )
+        base = _derive_lattice_base(bits)
         field = _derive_flow_field(bits)
         points = _derive_lattice_points(hashlib.sha256(digest + LATTICE_JITTER_SALT).digest())
-        triangles = _build_lattice_triangles(points)
-        return IdenticonDrawing(base, tuple(FilledPolygon(triangle, _sample_flow_color(base, field, triangle)) for triangle in triangles))
+        for triangle in _build_lattice_triangles(points):
+            painter.setBrush(convert_hsv_color(_sample_flow_color(base, field, triangle)))
+            painter.drawPolygon(QPolygonF([QPointF(x, y) for x, y in triangle]))
+
+
+def _derive_lattice_base(bits: _HashBits) -> HsvColor:
+    return HsvColor(
+        hue=bits.take_bits(LATTICE_HUE_BITS) / (1 << LATTICE_HUE_BITS),
+        saturation=bits.take_level(LATTICE_SATURATION_BITS, LATTICE_BASE_SATURATION),
+        value=bits.take_level(LATTICE_VALUE_BITS, LATTICE_BASE_VALUE),
+    )
 
 
 def _derive_flow_field(bits: _HashBits) -> _FlowField:

@@ -1,8 +1,7 @@
 import colorsys
 
-from forenzo.core.identicon.model import HsvColor
 from forenzo.core.shared.constants import CONTRAST_LUMINANCE_THRESHOLD, LUMINANCE_WEIGHTS
-from forenzo.core.shared.model import TextTone
+from forenzo.core.shared.model import HsvColor, TextTone
 
 
 def pick_contrast_text_tone(color: HsvColor) -> TextTone:

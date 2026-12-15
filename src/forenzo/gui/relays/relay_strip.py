@@ -3,11 +3,11 @@ from dataclasses import dataclass
 
 from PySide6.QtGui import QImage
 
-from forenzo.core.identicon.lattice import LATTICE_IDENTICON_STYLE
 from forenzo.core.relays.glyph import pick_relay_glyph
 from forenzo.core.relays.model import RelayUrl
 from forenzo.core.relays.summary import read_relay_name
 from forenzo.gui.identicon.grid import IdenticonGrid
+from forenzo.gui.identicon.lattice import LATTICE_IDENTICON_STYLE
 from forenzo.gui.identicon.paint import render_glyph_identicon_image
 from forenzo.gui.relays.constants import RELAY_STRIP_ICON_SIZE
 from forenzo.gui.relays.relay_list.format import format_relay_label

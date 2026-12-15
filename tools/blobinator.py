@@ -14,7 +14,7 @@ from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPainterPath, QPainterPathStroker, QPaintEvent, QPen, QPolygonF
 from PySide6.QtWidgets import QApplication, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from forenzo.core.identicon.constants import SATURATION_MAX, SATURATION_MIN, VALUE_MAX, VALUE_MIN
+from forenzo.gui.identicon.constants import SATURATION_MAX, SATURATION_MIN, VALUE_MAX, VALUE_MIN
 
 type Point = tuple[float, float]
 type Loop = list[Point]

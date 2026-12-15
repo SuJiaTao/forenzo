@@ -14,4 +14,3 @@ RELAY_PROCESSING_ROLE: Final = int(Qt.ItemDataRole.UserRole) + 1
 SWEEP_PERIOD_S: Final = 1.2
 SWEEP_BAND_FRACTION: Final = 0.6
 SWEEP_FRAME_MS: Final = 33
-TILE_SQUARE_POINTS: Final = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))

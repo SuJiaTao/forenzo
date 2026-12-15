@@ -5,9 +5,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPixmap
 from PySide6.QtWidgets import QLabel
 
-from forenzo.core.identicon.style import IdenticonStyle
-from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.gui.identicon.paint import render_glyph_identicon_image
+from forenzo.gui.identicon.style import IdenticonStyle
+from forenzo.gui.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.gui.media.image import render_avatar_image
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, IDENTICON_OBJECT_NAME
 
@@ -17,7 +17,7 @@ def build_identicon_label(style: IdenticonStyle, seed: bytes, size: int, *, glyp
 
 
 def pick_identicon_banner_color(seed: bytes) -> QColor:
-    base = TRUCHET_IDENTICON_STYLE.derive_identicon_drawing(seed).base
+    base = TRUCHET_IDENTICON_STYLE.derive_identicon_base(seed)
     return QColor.fromHsvF(base.hue, base.saturation, base.value)
 
 

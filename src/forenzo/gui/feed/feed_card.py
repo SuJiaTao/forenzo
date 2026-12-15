@@ -7,9 +7,9 @@ from PySide6.QtCore import QSize
 from forenzo.core.events.format import format_event_age, format_event_json, format_npub
 from forenzo.core.events.parse import parse_event_view
 from forenzo.core.fetch.model import FetchedEvent
-from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.gui.feed.constants import FEED_CARD_WIDTH
 from forenzo.gui.identicon.label import build_identicon_label
+from forenzo.gui.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.gui.relays.relay_strip import RelayDescriber, RelayStrip
 from forenzo.gui.widgets.card import Card
 from forenzo.gui.widgets.constants import TITLE_SEPARATOR

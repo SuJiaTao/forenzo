@@ -1,8 +1,8 @@
 import colorsys
 from collections import defaultdict
 
-from forenzo.core.identicon.model import HsvColor
 from forenzo.core.media.constants import DOMINANT_HUE_BUCKETS, MIN_CHROMA_SATURATION, MIN_CHROMA_VALUE
+from forenzo.core.shared.model import HsvColor
 
 type RgbPixel = tuple[float, float, float]
 

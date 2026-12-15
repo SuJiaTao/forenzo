@@ -22,7 +22,7 @@ class _Tint(Enum):
 
 
 @dataclass(frozen=True, slots=True)
-class _Oklch:
+class Oklch:
     lightness: float
     chroma: float
     hue: float
@@ -131,7 +131,7 @@ def main() -> int:
     return 1 if failed else 0
 
 
-def _render_palette_preview(palettes: dict[bool, dict[str, tuple[_Oklch, Rgb]]], output: Path) -> bool:
+def _render_palette_preview(palettes: dict[bool, dict[str, tuple[Oklch, Rgb]]], output: Path) -> bool:
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temporary:
         images: list[str] = []
@@ -161,21 +161,21 @@ def _parse_accent_hex(text: str) -> Rgb:
     return (int(digits[0:2], 16) / 255, int(digits[2:4], 16) / 255, int(digits[4:6], 16) / 255)
 
 
-def _build_palette(accent: _Oklch, tuning: _Tuning, *, dark: bool) -> dict[str, tuple[_Oklch, Rgb]]:
-    palette: dict[str, tuple[_Oklch, Rgb]] = {}
+def _build_palette(accent: Oklch, tuning: _Tuning, *, dark: bool) -> dict[str, tuple[Oklch, Rgb]]:
+    palette: dict[str, tuple[Oklch, Rgb]] = {}
     for name, dark_lightness, light_lightness, tint in _ROLES:
         chroma, hue = _pick_role_chroma_hue(tint, accent, tuning.neutral_chroma)
         lift = tuning.dark_lift if dark and name in _SURFACE_ROLES else 0.0
-        color = _Oklch((dark_lightness if dark else light_lightness) + lift, chroma, hue)
-        palette[name] = (color, _clamp_oklch_to_srgb(color))
+        color = Oklch((dark_lightness if dark else light_lightness) + lift, chroma, hue)
+        palette[name] = (color, clamp_oklch_to_srgb(color))
     if dark:
         window = palette["window"][0]
         base = replace(window, lightness=window.lightness + tuning.base_offset)
-        palette[_BASE_ROLE] = (base, _clamp_oklch_to_srgb(base))
+        palette[_BASE_ROLE] = (base, clamp_oklch_to_srgb(base))
     return palette
 
 
-def _pick_role_chroma_hue(tint: _Tint | tuple[float, float], accent: _Oklch, neutral_chroma: float) -> tuple[float, float]:
+def _pick_role_chroma_hue(tint: _Tint | tuple[float, float], accent: Oklch, neutral_chroma: float) -> tuple[float, float]:
     if tint is _Tint.NEUTRAL:
         return neutral_chroma, accent.hue
     if tint is _Tint.ACCENT:
@@ -183,7 +183,7 @@ def _pick_role_chroma_hue(tint: _Tint | tuple[float, float], accent: _Oklch, neu
     return tint
 
 
-def _show_palette(palette: dict[str, tuple[_Oklch, Rgb]], *, dark: bool) -> None:
+def _show_palette(palette: dict[str, tuple[Oklch, Rgb]], *, dark: bool) -> None:
     _log.info("\n%s", "dark" if dark else "light")
     for name, (color, rgb) in palette.items():
         _log.info("%s %-22s %s  L=%.2f C=%.3f H=%.0f", _format_swatch(rgb), name, _format_hex(rgb), color.lightness, color.chroma, color.hue)
@@ -200,20 +200,20 @@ def _show_palette(palette: dict[str, tuple[_Oklch, Rgb]], *, dark: bool) -> None
     _log.info(")")
 
 
-def _convert_srgb_to_oklch(rgb: Rgb) -> _Oklch:
+def _convert_srgb_to_oklch(rgb: Rgb) -> Oklch:
     linear = (_linearize_channel(rgb[0]), _linearize_channel(rgb[1]), _linearize_channel(rgb[2]))
     lms = _multiply_matrix(_LINEAR_TO_LMS, linear)
     lightness, a, b = _multiply_matrix(_LMS_TO_LAB, (math.cbrt(lms[0]), math.cbrt(lms[1]), math.cbrt(lms[2])))
-    return _Oklch(lightness, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360)
+    return Oklch(lightness, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360)
 
 
-def _convert_oklch_to_linear(color: _Oklch) -> Rgb:
+def _convert_oklch_to_linear(color: Oklch) -> Rgb:
     hue = math.radians(color.hue)
     lms = _multiply_matrix(_LAB_TO_LMS, (color.lightness, color.chroma * math.cos(hue), color.chroma * math.sin(hue)))
     return _multiply_matrix(_LMS_TO_LINEAR, (lms[0] ** 3, lms[1] ** 3, lms[2] ** 3))
 
 
-def _clamp_oklch_to_srgb(color: _Oklch) -> Rgb:
+def clamp_oklch_to_srgb(color: Oklch) -> Rgb:
     if not _is_in_srgb_gamut(linear := _convert_oklch_to_linear(color)):
         low, high = 0.0, color.chroma
         for _ in range(_GAMUT_STEPS):

@@ -1,24 +1,19 @@
+from collections.abc import Callable
 from functools import lru_cache
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter, QPainterPath, QPen
 
-from forenzo.core.identicon.model import FilledPolygon, HsvColor, IdenticonDrawing
-from forenzo.core.identicon.style import IdenticonStyle
 from forenzo.core.shared.contrast import pick_contrast_text_tone
-from forenzo.core.shared.model import TextTone
-from forenzo.gui.identicon.constants import GLYPH_SIZE_FRACTION, IDENTICON_CACHE_SIZE, PIE_ANGLE_SCALE, SUPERSAMPLE_FACTOR
+from forenzo.core.shared.model import HsvColor, TextTone
+from forenzo.gui.identicon.constants import GLYPH_SIZE_FRACTION, IDENTICON_CACHE_SIZE, SUPERSAMPLE_FACTOR
+from forenzo.gui.identicon.style import IdenticonStyle
 from forenzo.gui.theme.current import current_theme
 
 
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)
-def _derive_identicon_drawing(style: IdenticonStyle, seed: bytes) -> IdenticonDrawing:
-    return style.derive_identicon_drawing(seed)
-
-
-@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
 def render_identicon_image(style: IdenticonStyle, seed: bytes, size: int, radius: float, pixel_ratio: float) -> QImage:
-    return paint_identicon_drawing(_derive_identicon_drawing(style, seed), size, radius, pixel_ratio)
+    return _paint_identicon_image(lambda painter: style.paint_identicon(painter, seed), size, radius, pixel_ratio)
 
 
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)
@@ -46,14 +41,12 @@ def render_glyph_identicon_image(
         base = render_outlined_identicon_image(style, seed, size, radius, pixel_ratio, outline)
     if glyph is None:
         return base
-    return _paint_glyph_on_image(base, glyph, _derive_identicon_drawing(style, seed).base, size)
+    return _paint_glyph_on_image(base, glyph, style.derive_identicon_base(seed), size)
 
 
 @lru_cache(maxsize=IDENTICON_CACHE_SIZE)
-def render_glyph_tile_image(
-    color: HsvColor, glyph: str | None, size: int, radius: float, pixel_ratio: float, square: tuple[tuple[float, float], ...]
-) -> QImage:
-    base = paint_identicon_drawing(IdenticonDrawing(color, (FilledPolygon(square, color),)), size, radius, pixel_ratio)
+def render_glyph_tile_image(color: HsvColor, glyph: str | None, size: int, radius: float, pixel_ratio: float) -> QImage:
+    base = _paint_identicon_image(lambda painter: painter.fillRect(QRectF(0, 0, 1, 1), convert_hsv_color(color)), size, radius, pixel_ratio)
     return base if glyph is None else _paint_glyph_on_image(base, glyph, color, size)
 
 
@@ -78,7 +71,13 @@ def _paint_glyph_on_image(base: QImage, glyph: str, background: HsvColor, size: 
     return image
 
 
-def paint_identicon_drawing(drawing: IdenticonDrawing, size: int, radius: float, pixel_ratio: float) -> QImage:
+def convert_hsv_color(color: HsvColor | None) -> QColor:
+    if color is None:
+        return QColor(current_theme().identicon_background)
+    return QColor.fromHsvF(color.hue, color.saturation, color.value)
+
+
+def _paint_identicon_image(paint: Callable[[QPainter], None], size: int, radius: float, pixel_ratio: float) -> QImage:
     pixels = round(size * pixel_ratio)
     scale = pixels * SUPERSAMPLE_FACTOR
     sample = QImage(scale, scale, QImage.Format.Format_ARGB32_Premultiplied)
@@ -88,21 +87,9 @@ def paint_identicon_drawing(drawing: IdenticonDrawing, size: int, radius: float,
     painter = QPainter(sample)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setClipPath(outline)
-    for shape in drawing.shapes:
-        painter.setBrush(_to_qcolor(shape.color))
-        if isinstance(shape, FilledPolygon):
-            painter.drawPolygon(QPolygonF([QPointF(x * scale, y * scale) for x, y in shape.points]))
-        else:
-            center_x, center_y, radius_px = shape.center[0] * scale, shape.center[1] * scale, shape.radius * scale
-            bounds = QRectF(center_x - radius_px, center_y - radius_px, 2 * radius_px, 2 * radius_px)
-            painter.drawPie(bounds, round(shape.start_degrees * PIE_ANGLE_SCALE), round(shape.span_degrees * PIE_ANGLE_SCALE))
+    painter.scale(scale, scale)
+    paint(painter)
     painter.end()
     image = sample.scaled(pixels, pixels, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
     image.setDevicePixelRatio(pixel_ratio)
     return image
-
-
-def _to_qcolor(color: HsvColor | None) -> QColor:
-    if color is None:
-        return QColor(current_theme().identicon_background)
-    return QColor.fromHsvF(color.hue, color.saturation, color.value)

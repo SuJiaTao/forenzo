@@ -6,12 +6,12 @@ from PySide6.QtGui import QColor
 
 from forenzo.core.events.format import format_event_age, format_event_json, format_npub, format_short_npub
 from forenzo.core.events.parse import parse_event_view
-from forenzo.core.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.core.media.palette import pick_dominant_color
 from forenzo.core.users.model import UserRecord
 from forenzo.core.users.profile import is_bridged_profile, read_display_name, read_profile_media_urls, read_profile_summary
 from forenzo.core.users.relay_lists import read_relay_list_urls
 from forenzo.gui.identicon.label import build_identicon_label, pick_identicon_banner_color, show_avatar_image
+from forenzo.gui.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.gui.media.fetch_button import MediaFetchButton
 from forenzo.gui.media.fetcher import MediaFetcher, MediaImageResults
 from forenzo.gui.media.image import pick_worst_media_result, read_image_pixels

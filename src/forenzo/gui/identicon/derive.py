@@ -1,7 +1,8 @@
 import hashlib
 from typing import Final
 
-from forenzo.core.identicon.constants import (
+from forenzo.core.shared.model import HsvColor
+from forenzo.gui.identicon.constants import (
     GRID_SIZE,
     HUE_JITTER,
     HUE_JITTER_BYTE,
@@ -21,7 +22,7 @@ from forenzo.core.identicon.constants import (
     VALUE_MAX,
     VALUE_MIN,
 )
-from forenzo.core.identicon.model import HsvColor, IdenticonSpec, IdenticonTile, TileCorner
+from forenzo.gui.identicon.model import IdenticonSpec, IdenticonTile, TileCorner
 
 _SLOTS_PER_TILE: Final = 5
 _BAND_SLOT: Final = 4
