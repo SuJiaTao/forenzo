@@ -3,18 +3,19 @@ from typing import override
 
 from PySide6.QtCore import QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPaintEvent, QResizeEvent
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
 from forenzo.gui.media.image import find_cover_source_rect
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, CARD_OBJECT_NAME, CARD_PADDING, LAYOUT_GAP
 from forenzo.gui.widgets.constants import BANNER_HEIGHT, CARD_ICON_SIZE
+from forenzo.gui.widgets.icon_label import IconLabel
 from forenzo.gui.widgets.title_block import TitleBlock
 
 
 class Card(QFrame):
     def __init__(
         self,
-        build_icon: Callable[[int], QLabel],
+        build_icon: Callable[[int], IconLabel],
         title: TitleBlock,
         corner: QWidget,
         body: QWidget,
@@ -63,7 +64,7 @@ class Card(QFrame):
         self.update()
 
     @property
-    def icon(self) -> QLabel:
+    def icon(self) -> IconLabel:
         return self._icon
 
     @override

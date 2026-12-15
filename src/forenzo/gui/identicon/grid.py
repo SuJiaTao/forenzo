@@ -5,6 +5,7 @@ from PySide6.QtCore import QEvent, QPoint, QRect
 from PySide6.QtGui import QHelpEvent, QImage, QPainter, QPaintEvent, QResizeEvent
 from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 
+from forenzo.gui.stores.images import current_image_store
 from forenzo.gui.theme.constants import LAYOUT_GAP
 
 
@@ -16,10 +17,14 @@ class IdenticonGrid(QWidget):
         self._render_image = render_image
         self._count = 0
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        current_image_store().changed.connect(self._apply_image_change)
 
     def show_grid_cells(self, count: int) -> None:
         self._count = count
         self._fit_grid_height()
+        self.update()
+
+    def _apply_image_change(self, _change: object) -> None:
         self.update()
 
     @override

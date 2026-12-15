@@ -6,17 +6,15 @@ from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter, QPainterPath,
 
 from forenzo.gui.color.contrast import pick_contrast_text_tone
 from forenzo.gui.color.model import HsvColor, TextTone
-from forenzo.gui.identicon.constants import GLYPH_SIZE_FRACTION, IDENTICON_CACHE_SIZE, SUPERSAMPLE_FACTOR
+from forenzo.gui.identicon.constants import GLYPH_SIZE_FRACTION, IDENTICON_PLACEHOLDER_CACHE_SIZE, SUPERSAMPLE_FACTOR
 from forenzo.gui.identicon.style import IdenticonStyle
 from forenzo.gui.theme.current import current_theme
 
 
-@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
 def render_identicon_image(style: IdenticonStyle, seed: bytes, size: int, radius: float, pixel_ratio: float) -> QImage:
     return _paint_identicon_image(lambda painter: style.paint_identicon(painter, seed), size, radius, pixel_ratio)
 
 
-@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
 def render_outlined_identicon_image(
     style: IdenticonStyle, seed: bytes, size: int, radius: float, pixel_ratio: float, outline: tuple[str, int]
 ) -> QImage:
@@ -31,7 +29,6 @@ def render_outlined_identicon_image(
     return image
 
 
-@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
 def render_glyph_identicon_image(
     style: IdenticonStyle, seed: bytes, glyph: str | None, size: int, radius: float, pixel_ratio: float, outline: tuple[str, int] | None = None
 ) -> QImage:
@@ -44,10 +41,14 @@ def render_glyph_identicon_image(
     return _paint_glyph_on_image(base, glyph, style.derive_identicon_base(seed), size)
 
 
-@lru_cache(maxsize=IDENTICON_CACHE_SIZE)
 def render_glyph_tile_image(color: HsvColor, glyph: str | None, size: int, radius: float, pixel_ratio: float) -> QImage:
     base = _paint_identicon_image(lambda painter: painter.fillRect(QRectF(0, 0, 1, 1), convert_hsv_color(color)), size, radius, pixel_ratio)
     return base if glyph is None else _paint_glyph_on_image(base, glyph, color, size)
+
+
+@lru_cache(maxsize=IDENTICON_PLACEHOLDER_CACHE_SIZE)
+def render_placeholder_image(size: int, radius: float, pixel_ratio: float) -> QImage:
+    return _paint_identicon_image(lambda painter: painter.fillRect(QRectF(0, 0, 1, 1), convert_hsv_color(None)), size, radius, pixel_ratio)
 
 
 def _paint_glyph_on_image(base: QImage, glyph: str, background: HsvColor, size: int) -> QImage:

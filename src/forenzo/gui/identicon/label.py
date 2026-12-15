@@ -1,19 +1,17 @@
-from collections.abc import Callable
 from functools import partial
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QImage, QPixmap
-from PySide6.QtWidgets import QLabel
+from PySide6.QtGui import QColor, QImage
 
-from forenzo.gui.identicon.paint import render_glyph_identicon_image
+from forenzo.gui.identicon.request import build_identicon_request
 from forenzo.gui.identicon.style import IdenticonStyle
 from forenzo.gui.identicon.truchet import TRUCHET_IDENTICON_STYLE
 from forenzo.gui.media.image import render_avatar_image
-from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH, IDENTICON_OBJECT_NAME
+from forenzo.gui.theme.constants import CARD_BORDER_RADIUS, CARD_BORDER_WIDTH
+from forenzo.gui.widgets.icon_label import IconLabel
 
 
-def build_identicon_label(style: IdenticonStyle, seed: bytes, size: int, *, glyph: str | None = None) -> QLabel:
-    return build_icon_label(size, partial(render_glyph_identicon_image, style, seed, glyph))
+def build_identicon_label(style: IdenticonStyle, seed: bytes, size: int, *, glyph: str | None = None) -> IconLabel:
+    return IconLabel(size, partial(build_identicon_request, style, seed, glyph))
 
 
 def pick_identicon_banner_color(seed: bytes) -> QColor:
@@ -21,16 +19,6 @@ def pick_identicon_banner_color(seed: bytes) -> QColor:
     return QColor.fromHsvF(base.hue, base.saturation, base.value)
 
 
-def build_icon_label(size: int, render_image: Callable[[int, float, float], QImage]) -> QLabel:
-    identicon = QLabel()
-    identicon.setObjectName(IDENTICON_OBJECT_NAME)
-    identicon.setFixedSize(size, size)
-    identicon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    inner_size = size - 2 * CARD_BORDER_WIDTH
-    identicon.setPixmap(QPixmap.fromImage(render_image(inner_size, CARD_BORDER_RADIUS - CARD_BORDER_WIDTH, identicon.devicePixelRatioF())))
-    return identicon
-
-
-def show_avatar_image(label: QLabel, image: QImage) -> None:
+def show_avatar_image(label: IconLabel, image: QImage) -> None:
     inner_size = label.width() - 2 * CARD_BORDER_WIDTH
-    label.setPixmap(QPixmap.fromImage(render_avatar_image(image, inner_size, CARD_BORDER_RADIUS - CARD_BORDER_WIDTH, label.devicePixelRatioF())))
+    label.show_icon_image(render_avatar_image(image, inner_size, CARD_BORDER_RADIUS - CARD_BORDER_WIDTH, label.devicePixelRatioF()))

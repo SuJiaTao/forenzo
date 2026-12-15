@@ -28,6 +28,7 @@ from forenzo.gui.relays.relay_list.delegate import RelayItemDelegate
 from forenzo.gui.relays.relay_list.model import RelayListModel
 from forenzo.gui.relays.relay_list.title import RelayListTitle
 from forenzo.gui.relays.relay_strip import RelayLabel
+from forenzo.gui.stores.images import ImageStore, install_image_store
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.theme.constants import LAYOUT_GAP
 from forenzo.gui.theme.current import install_theme
@@ -79,6 +80,7 @@ def main() -> int:
 def _render_theme_preview(theme: Theme, base: str | None, output: Path) -> int:
     install_theme(theme)
     app = QApplication(sys.argv)
+    install_image_store(ImageStore())
     app.setStyle("Fusion")
     palette = QPalette(QColor(theme.control), QColor(theme.window))
     if base is not None:

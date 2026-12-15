@@ -6,7 +6,7 @@ from forenzo.core.relays.glyph import pick_relay_glyph
 from forenzo.core.relays.model import RelayUrl, RelayVerdict
 from forenzo.core.relays.summary import read_relay_name
 from forenzo.gui.relays.constants import OLDEST_FIRST_VERDICTS
-from forenzo.gui.relays.relay_icon import render_relay_icon_image
+from forenzo.gui.relays.relay_icon import build_relay_icon_request
 from forenzo.gui.relays.relay_list.constants import (
     FILTER_TEXT_SEPARATOR,
     RELAY_FILTER_ROLE,
@@ -14,6 +14,7 @@ from forenzo.gui.relays.relay_list.constants import (
     RELAY_PROCESSING_ROLE,
 )
 from forenzo.gui.relays.relay_list.format import format_relay_label
+from forenzo.gui.stores.images import current_image_store
 from forenzo.gui.stores.model import StoreChange
 from forenzo.gui.stores.relays import RelayStore
 from forenzo.gui.theme.constants import CARD_BORDER_RADIUS
@@ -26,6 +27,7 @@ class RelayListModel(QAbstractListModel):
         super().__init__(parent)
         self._relays = relays
         self._relays.changed.connect(self._apply_relay_change)
+        current_image_store().changed.connect(self._apply_image_change)
         self._pixel_ratio = pixel_ratio
         self._urls = self._order_relay_urls()
         self._processing: set[RelayUrl] = set()
@@ -55,9 +57,10 @@ class RelayListModel(QAbstractListModel):
                 return read_relay_name(record) or format_relay_label(record.url)
             case Qt.ItemDataRole.DecorationRole:
                 glyph = pick_relay_glyph(read_relay_name(record), url)
-                return render_relay_icon_image(
+                request = build_relay_icon_request(
                     verdict, url, glyph, RELAY_ICON_SIZE, CARD_BORDER_RADIUS, self._pixel_ratio, processing=url in self._processing
                 )
+                return current_image_store().request_image(request)
             case _:
                 return None
 
@@ -68,6 +71,10 @@ class RelayListModel(QAbstractListModel):
     def unmark_relay_processing(self, url: RelayUrl) -> None:
         self._processing.discard(url)
         self._refresh_relay_row(url)
+
+    def _apply_image_change(self, _change: object) -> None:
+        if rows := self.rowCount():
+            self.dataChanged.emit(self.index(0), self.index(rows - 1), [Qt.ItemDataRole.DecorationRole])
 
     def clear_relay_processing(self) -> None:
         urls, self._processing = self._processing, set()
