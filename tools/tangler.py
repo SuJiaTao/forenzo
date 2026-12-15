@@ -1,31 +1,17 @@
 import argparse
-import cmath
-import hashlib
-import math
 import random
 import string
 import sys
 from dataclasses import dataclass
-from itertools import combinations
 from pathlib import Path
 from typing import Final, override
 
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPainterPath, QPaintEvent, QPen
+from PySide6.QtCore import QEvent, QObject, QRectF, Qt
+from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPaintEvent
 from PySide6.QtWidgets import QApplication, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from forenzo.gui.color.model import Oklch
-from forenzo.gui.color.oklch import clamp_oklch_to_srgb
-
-type Triple = tuple[int, int, int]
-type Bounds = tuple[float, float, float, float]
-
-
-@dataclass(frozen=True, slots=True)
-class _Term:
-    frequency: int
-    amplitude: float
-    phase: float
+from forenzo.gui.identicon.constants import TANGLE_SHADE, TANGLE_STROKE
+from forenzo.gui.identicon.tangle import measure_triple_symmetry, paint_tangle_curve, read_tangle_fields
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,51 +20,8 @@ class _TangleSettings:
     shade: float
 
 
-@dataclass(frozen=True, slots=True)
-class _TangleFields:
-    triple: Triple
-    hue_steps: tuple[int, int]
-    weight_steps: tuple[int, int]
-    phase_step: int
-
-
-@dataclass(frozen=True, slots=True)
-class _Tangle:
-    terms: tuple[_Term, ...]
-    center: complex
-    rotation: complex
-    bounds: Bounds
-    ramp: tuple[QColor, ...]
-    seed: str
-    description: str
-
-
-@dataclass(frozen=True, slots=True)
-class _Frame:
-    origin: complex
-    middle: complex
-    scale: float
-
-
 _TITLE: Final = "tangler"
-_MAX_FREQUENCY: Final = 7
-_FIELD_BYTES: Final = 4
-_FIELD_WIDTHS: Final = (7, 5, 5, 3, 3, 3)
-_TRIPLE_COUNT: Final = 128
-_HUE_LEVELS: Final = 32
-_WEIGHT_LEVELS: Final = 8
-_PHASE_STEPS: Final = 8
-_WEIGHT_MIN: Final = 0.4
-_WEIGHT_MAX: Final = 2.5
-_SAMPLES: Final = 240
-_MOMENT_EPSILON: Final = 1e-12
-_PIECES: Final = 96
-_RAMP_STEPS: Final = 64
-_LIGHTNESS: Final = 0.7
-_CHROMA: Final = 0.15
-_FIT_FRACTION: Final = 0.8
-_MIN_STROKE: Final = 1.0
-_DEFAULT_SETTINGS: Final = _TangleSettings(stroke=0.07, shade=0.16)
+_DEFAULT_SETTINGS: Final = _TangleSettings(stroke=TANGLE_STROKE, shade=TANGLE_SHADE)
 _DARK: Final = "#1d2623"
 _LIGHT: Final = "#effcf8"
 _TEXT: Final = "#e8f5f1"
@@ -116,143 +59,24 @@ def main() -> int:
     return app.exec()
 
 
-def _read_tangle_fields(seed: str) -> _TangleFields:
-    bits = int.from_bytes(hashlib.sha256(seed.encode()).digest()[:_FIELD_BYTES])
-    remaining = _FIELD_BYTES * 8
-    values: list[int] = []
-    for width in _FIELD_WIDTHS:
-        remaining -= width
-        values.append(bits >> remaining & (1 << width) - 1)
-    triple, first_hue, second_hue, second_weight, third_weight, phase = values
-    return _TangleFields(_TRIPLES[triple], (first_hue, second_hue), (second_weight, third_weight), phase)
+def _paint_tangle(painter: QPainter, seed: str, rect: QRectF, settings: _TangleSettings) -> None:
+    painter.save()
+    painter.translate(rect.topLeft())
+    painter.scale(rect.width(), rect.width())
+    paint_tangle_curve(painter, seed.encode(), settings.stroke, settings.shade)
+    painter.restore()
 
 
-def build_tangle(seed: str, settings: _TangleSettings) -> _Tangle:
-    fields = _read_tangle_fields(seed)
-    terms = _build_curve_terms(fields.triple, fields.weight_steps, fields.phase_step)
-    raw = [_evaluate_curve_point(terms, index / _SAMPLES * math.tau) for index in range(_SAMPLES)]
-    center = sum(raw, 0j) / _SAMPLES
-    rotation = _measure_principal_rotation([point - center for point in raw])
-    points = [(point - center) * rotation for point in raw]
-    bounds = (min(p.real for p in points), min(p.imag for p in points), max(p.real for p in points), max(p.imag for p in points))
-    hues = [step / _HUE_LEVELS * 360 for step in fields.hue_steps]
-    weights = " ".join(f"{_read_weight(step):.2f}" for step in fields.weight_steps)
-    return _Tangle(
-        terms=terms,
-        center=center,
-        rotation=rotation,
-        bounds=bounds,
-        ramp=_build_color_ramp(hues[0], hues[1], settings.shade),
-        seed=seed,
-        description=f"k {_format_triple(fields.triple)}  hues {fields.hue_steps}  w {weights}  Φ{fields.phase_step}",
-    )
-
-
-def _build_curve_terms(triple: Triple, weight_steps: tuple[int, int], phase_step: int) -> tuple[_Term, ...]:
-    first, second, third = sorted(triple, key=lambda frequency: (abs(frequency), frequency))
-    weights = (1.0, _read_weight(weight_steps[0]), _read_weight(weight_steps[1]))
-    invariant = (phase_step + 0.5) / _PHASE_STEPS * math.pi * _measure_triple_symmetry(triple)
-    phases = (0.0, 0.0, invariant / (first - second))
-    frequencies = (first, second, third)
-    return tuple(_Term(k, weight / abs(k), phase) for k, weight, phase in zip(frequencies, weights, phases, strict=True))
-
-
-def _read_weight(step: int) -> float:
-    return _WEIGHT_MIN * (_WEIGHT_MAX / _WEIGHT_MIN) ** (step / (_WEIGHT_LEVELS - 1))
-
-
-def _evaluate_curve_point(terms: tuple[_Term, ...], t: float) -> complex:
-    return sum((term.amplitude * cmath.exp(1j * (term.frequency * t + term.phase)) for term in terms), 0j)
-
-
-def _evaluate_curve_velocity(terms: tuple[_Term, ...], t: float) -> complex:
-    return sum((1j * term.frequency * term.amplitude * cmath.exp(1j * (term.frequency * t + term.phase)) for term in terms), 0j)
-
-
-def _measure_principal_rotation(points: list[complex]) -> complex:
-    moment = sum((point * point for point in points), 0j)
-    return cmath.exp(-0.5j * cmath.phase(moment)) if abs(moment) > _MOMENT_EPSILON else 1 + 0j
-
-
-def _build_color_ramp(first_hue: float, second_hue: float, shade: float) -> tuple[QColor, ...]:
-    delta = (second_hue - first_hue + 180) % 360 - 180
-    return tuple(_build_ramp_color(first_hue + delta * depth, _LIGHTNESS + shade * (depth - 0.5)) for depth in _list_ramp_depths())
-
-
-def _list_ramp_depths() -> list[float]:
-    return [step / (_RAMP_STEPS - 1) for step in range(_RAMP_STEPS)]
-
-
-def _build_ramp_color(hue: float, lightness: float) -> QColor:
-    red, green, blue = clamp_oklch_to_srgb(Oklch(lightness, _CHROMA, hue % 360))
-    return QColor.fromRgbF(red, green, blue)
-
-
-def _read_curve_depth(t: float) -> float:
-    return (1 - math.cos(t)) / 2
-
-
-def _measure_triple_symmetry(triple: Triple) -> int:
-    return math.gcd(triple[1] - triple[0], triple[2] - triple[0])
-
-
-def _format_triple(triple: Triple) -> str:
-    return f"{triple}  m{_measure_triple_symmetry(triple)}"
-
-
-def _build_triple_table() -> tuple[Triple, ...]:
-    frequencies = [k for k in range(-_MAX_FREQUENCY, _MAX_FREQUENCY + 1) if k != 0]
-    candidates: list[Triple] = [
-        triple
-        for triple in combinations(frequencies, 3)
-        if math.gcd(*triple) == 1 and triple <= tuple(sorted(-k for k in triple)) and not any(-k in triple for k in triple)
-    ]
-    candidates.sort(key=lambda triple: (max(map(abs, triple)), sum(map(abs, triple)), triple))
-    return tuple(candidates[:_TRIPLE_COUNT])
-
-
-# NOTE: derived by rule (|k| <= 7, gcd 1, one of each ± mirror, no k / -k pair, simplest 128); never change the rule once icons ship.
-_TRIPLES: Final = _build_triple_table()
-
-
-def _paint_tangle(painter: QPainter, tangle: _Tangle, rect: QRectF, settings: _TangleSettings) -> None:
-    left, top, right, bottom = tangle.bounds
-    frame = _Frame(
-        complex(rect.center().x(), rect.center().y()),
-        complex((left + right) / 2, (top + bottom) / 2),
-        rect.width() * _FIT_FRACTION / max(right - left, bottom - top),
-    )
-    stroke = max(settings.stroke * rect.width(), _MIN_STROKE)
-    step = math.tau / _PIECES
-    # NOTE: painter's algorithm on short pieces sorted by depth; deeper pieces draw first, so at a crossing the shallower strand wins.
-    for first in sorted((index * step for index in range(_PIECES)), key=lambda t: _read_curve_depth(t + step / 2)):
-        depth = _read_curve_depth(first + step / 2)
-        pen = QPen(tangle.ramp[round(depth * (len(tangle.ramp) - 1))], stroke)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
-        painter.drawPath(_build_curve_piece(tangle, frame, first, first + step))
-
-
-def _build_curve_piece(tangle: _Tangle, frame: _Frame, first: float, second: float) -> QPainterPath:
-    start = (_evaluate_curve_point(tangle.terms, first) - tangle.center) * tangle.rotation
-    end = (_evaluate_curve_point(tangle.terms, second) - tangle.center) * tangle.rotation
-    reach = (second - first) / 3
-    start_handle = start + _evaluate_curve_velocity(tangle.terms, first) * tangle.rotation * reach
-    end_handle = end - _evaluate_curve_velocity(tangle.terms, second) * tangle.rotation * reach
-    path = QPainterPath(_map_frame_point(frame, start))
-    path.cubicTo(_map_frame_point(frame, start_handle), _map_frame_point(frame, end_handle), _map_frame_point(frame, end))
-    return path
-
-
-def _map_frame_point(frame: _Frame, point: complex) -> QPointF:
-    offset = (point - frame.middle) * frame.scale
-    return QPointF(frame.origin.real + offset.real, frame.origin.imag - offset.imag)
+def _describe_tangle_seed(seed: str) -> str:
+    fields = read_tangle_fields(seed.encode())
+    symmetry = measure_triple_symmetry(fields.triple)
+    return f"k {fields.triple}  m{symmetry}  hues {fields.hue_steps}  w {fields.weight_steps}  Φ{fields.phase_step}"
 
 
 class _TangleCanvas(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.tangles: list[_Tangle] = []
+        self.seeds: list[str] = []
         self.settings = _DEFAULT_SETTINGS
         self.setMinimumSize(_CANVAS_WIDTH, _CANVAS_HEIGHT)
 
@@ -261,30 +85,30 @@ class _TangleCanvas(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.fillRect(self.rect(), QColor(_DARK))
-        if self.tangles:
-            self._paint_large_tangle(painter, self.tangles[0])
-            self._paint_tangle_gallery(painter, self.tangles[1:])
-            self._paint_small_tangles(painter, self.tangles[0])
+        if self.seeds:
+            self._paint_large_tangle(painter, self.seeds[0])
+            self._paint_tangle_gallery(painter, self.seeds[1:])
+            self._paint_small_tangles(painter, self.seeds[0])
         painter.end()
 
-    def _paint_large_tangle(self, painter: QPainter, tangle: _Tangle) -> None:
-        _paint_tangle(painter, tangle, _LARGE_RECT, self.settings)
+    def _paint_large_tangle(self, painter: QPainter, seed: str) -> None:
+        _paint_tangle(painter, seed, _LARGE_RECT, self.settings)
         painter.setPen(QColor(_TEXT))
         painter.drawText(
-            QRectF(_LARGE_RECT.left(), _LARGE_RECT.bottom() + 5, _CANVAS_WIDTH, _TEXT_HEIGHT), Qt.AlignmentFlag.AlignLeft, tangle.description
+            QRectF(_LARGE_RECT.left(), _LARGE_RECT.bottom() + 5, _CANVAS_WIDTH, _TEXT_HEIGHT), Qt.AlignmentFlag.AlignLeft, _describe_tangle_seed(seed)
         )
 
-    def _paint_tangle_gallery(self, painter: QPainter, tangles: list[_Tangle]) -> None:
+    def _paint_tangle_gallery(self, painter: QPainter, seeds: list[str]) -> None:
         size = _GALLERY_CELL - 2 * _GALLERY_PADDING
-        for index, tangle in enumerate(tangles):
+        for index, seed in enumerate(seeds):
             row, column = divmod(index, _GALLERY_COLUMNS)
             left = _GALLERY_LEFT + column * _GALLERY_CELL
             top = _LARGE_RECT.top() + row * _GALLERY_ROW
-            _paint_tangle(painter, tangle, QRectF(left + _GALLERY_PADDING, top + _GALLERY_PADDING, size, size), self.settings)
+            _paint_tangle(painter, seed, QRectF(left + _GALLERY_PADDING, top + _GALLERY_PADDING, size, size), self.settings)
             painter.setPen(QColor(_TEXT))
-            painter.drawText(QRectF(left, top + _GALLERY_CELL, _GALLERY_CELL, _TEXT_HEIGHT), Qt.AlignmentFlag.AlignCenter, tangle.seed)
+            painter.drawText(QRectF(left, top + _GALLERY_CELL, _GALLERY_CELL, _TEXT_HEIGHT), Qt.AlignmentFlag.AlignCenter, seed)
 
-    def _paint_small_tangles(self, painter: QPainter, tangle: _Tangle) -> None:
+    def _paint_small_tangles(self, painter: QPainter, seed: str) -> None:
         left = _LARGE_RECT.left()
         height = max(_SMALL_SIZES) + 2 * _SMALL_GAP
         width = sum(size + _SMALL_GAP for size in _SMALL_SIZES) + _SMALL_GAP
@@ -292,7 +116,7 @@ class _TangleCanvas(QWidget):
             painter.fillRect(QRectF(left, _SMALL_TOP, width, height), QColor(background))
             x = left + _SMALL_GAP
             for size in _SMALL_SIZES:
-                _paint_tangle(painter, tangle, QRectF(x, _SMALL_TOP + (height - size) / 2, size, size), self.settings)
+                _paint_tangle(painter, seed, QRectF(x, _SMALL_TOP + (height - size) / 2, size, size), self.settings)
                 x += size + _SMALL_GAP
             left += width + 2 * _SMALL_GAP
 
@@ -329,10 +153,9 @@ class TanglerWindow(QWidget):
         self.show_tangles()
 
     def show_tangles(self) -> None:
-        settings = _TangleSettings(self._stroke.value() / 100, self._shade.value())
         seed = self._seed.text()
-        self._canvas.settings = settings
-        self._canvas.tangles = [build_tangle(seed, settings), *(build_tangle(f"{seed}-{index}", settings) for index in range(1, _GALLERY_COUNT + 1))]
+        self._canvas.settings = _TangleSettings(self._stroke.value() / 100, self._shade.value())
+        self._canvas.seeds = [seed, *(f"{seed}-{index}" for index in range(1, _GALLERY_COUNT + 1))]
         self._canvas.update()
 
 
