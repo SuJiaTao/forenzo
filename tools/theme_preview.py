@@ -13,7 +13,6 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPalette
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QLineEdit, QListView, QTabWidget, QVBoxLayout, QWidget
 
 from forenzo.core.fetch.model import FetchedEvent
-from forenzo.core.relays.glyph import pick_relay_glyph
 from forenzo.core.relays.index import RelayIndex
 from forenzo.core.relays.model import FetchStatus, RelayCheck, RelayInfo, RelayRecord, RelayUrl
 from forenzo.core.relays.usability import build_default_usability_rules
@@ -230,7 +229,7 @@ def _build_sample_user_record() -> UserRecord:
 
 
 def _describe_sample_relay(url: RelayUrl) -> RelayLabel:
-    return RelayLabel(url, pick_relay_glyph(None, url))
+    return RelayLabel(url)
 
 
 def _derive_sample_hex(seed: str) -> str:

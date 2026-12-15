@@ -4,7 +4,7 @@ from forenzo.gui.color.model import Matrix
 
 LUMINANCE_WEIGHTS: Final = (0.2126, 0.7152, 0.0722)
 CONTRAST_LUMINANCE_THRESHOLD: Final = 0.179
-GAMUT_STEPS: Final = 24
+GAMUT_STEPS: Final = 12
 GAMUT_EPSILON: Final = 1e-6
 LINEAR_TO_LMS: Final[Matrix] = (
     (0.4122214708, 0.5363325363, 0.0514459929),
