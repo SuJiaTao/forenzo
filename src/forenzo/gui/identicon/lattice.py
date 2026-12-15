@@ -6,7 +6,7 @@ from typing import Final, override
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QPainter, QPolygonF
 
-from forenzo.core.shared.model import HsvColor
+from forenzo.gui.color.model import HsvColor
 from forenzo.gui.identicon.constants import (
     HSV_CHANNELS,
     LATTICE_ANGLE_BITS,

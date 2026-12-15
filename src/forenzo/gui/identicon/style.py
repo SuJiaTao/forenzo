@@ -2,7 +2,7 @@ from typing import Protocol
 
 from PySide6.QtGui import QPainter
 
-from forenzo.core.shared.model import HsvColor
+from forenzo.gui.color.model import HsvColor
 
 
 class IdenticonStyle(Protocol):

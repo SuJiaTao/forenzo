@@ -14,7 +14,8 @@ from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QApplication, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from tools.theme_palette import Oklch, clamp_oklch_to_srgb
+from forenzo.gui.color.model import Oklch
+from forenzo.gui.color.oklch import clamp_oklch_to_srgb
 
 type Triple = tuple[int, int, int]
 type Bounds = tuple[float, float, float, float]

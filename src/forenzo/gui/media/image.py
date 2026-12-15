@@ -6,7 +6,6 @@ from PySide6.QtGui import QImage, QImageReader, QPainter, QPainterPath
 
 from forenzo.core.media.fetch import fetch_media_bytes
 from forenzo.core.media.model import MediaFetchStatus
-from forenzo.core.media.palette import RgbPixel
 from forenzo.gui.media.constants import (
     DOMINANT_SAMPLE_SIZE,
     IMAGE_ALLOCATION_LIMIT_MB,
@@ -17,6 +16,7 @@ from forenzo.gui.media.constants import (
     SCALABLE_IMAGE_FORMATS,
     SCALED_IMAGE_DIMENSION,
 )
+from forenzo.gui.media.palette import RgbPixel
 
 _log = logging.getLogger(__name__)
 

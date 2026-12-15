@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from enum import IntEnum
 
-from forenzo.core.shared.model import HsvColor
+from forenzo.gui.color.model import HsvColor
 
 
 class TileCorner(IntEnum):

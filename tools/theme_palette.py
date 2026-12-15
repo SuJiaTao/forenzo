@@ -1,7 +1,6 @@
 import argparse
 import json
 import logging
-import math
 import re
 import subprocess
 import sys
@@ -12,20 +11,14 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Final
 
-type Rgb = tuple[float, float, float]
-type Matrix = tuple[Rgb, Rgb, Rgb]
+from forenzo.gui.color.model import Oklch, Rgb
+from forenzo.gui.color.oklch import clamp_oklch_to_srgb, convert_srgb_to_oklch
+from forenzo.gui.color.srgb import measure_relative_luminance
 
 
 class _Tint(Enum):
     NEUTRAL = auto()
     ACCENT = auto()
-
-
-@dataclass(frozen=True, slots=True)
-class Oklch:
-    lightness: float
-    chroma: float
-    hue: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,8 +39,6 @@ _SURFACE_ROLES: Final = frozenset(
     {"window", "control", "control_hover", "control_pressed", "card_border", "identicon_background", "media_disc", "relay_pending"}
 )
 _ACCENT_CHROMA_MAX: Final = 0.12
-_GAMUT_STEPS: Final = 24
-_GAMUT_EPSILON: Final = 1e-6
 _SWATCH_WIDTH: Final = 6
 _PREVIEW_MODULE: Final = "tools.theme_preview"
 _PREVIEW_STAMP_FORMAT: Final = "%Y%m%d-%H%M%S"
@@ -80,27 +71,6 @@ _CONTRAST_CHECKS: Final = (
     ("log_error", "window", 4.5),
     ("log_warning", "window", 4.5),
 )
-_LUMINANCE_WEIGHTS: Final = (0.2126, 0.7152, 0.0722)
-_LINEAR_TO_LMS: Final[Matrix] = (
-    (0.4122214708, 0.5363325363, 0.0514459929),
-    (0.2119034982, 0.6806995451, 0.1073969566),
-    (0.0883024619, 0.2817188376, 0.6299787005),
-)
-_LMS_TO_LAB: Final[Matrix] = (
-    (0.2104542553, 0.7936177850, -0.0040720468),
-    (1.9779984951, -2.4285922050, 0.4505937099),
-    (0.0259040371, 0.7827717662, -0.8086757660),
-)
-_LAB_TO_LMS: Final[Matrix] = (
-    (1.0, 0.3963377774, 0.2158037573),
-    (1.0, -0.1055613458, -0.0638541728),
-    (1.0, -0.0894841775, -1.2914855480),
-)
-_LMS_TO_LINEAR: Final[Matrix] = (
-    (4.0767416621, -3.3077115913, 0.2309699292),
-    (-1.2684380046, 2.6097574011, -0.3413193965),
-    (-0.0041960863, -0.7034186147, 1.7076147010),
-)
 
 _log = logging.getLogger(__name__)
 
@@ -120,7 +90,7 @@ def main() -> int:
     stamp = datetime.now().strftime(_PREVIEW_STAMP_FORMAT)  # noqa: DTZ005
     failed = False
     for accent in accents:
-        base = _convert_srgb_to_oklch(accent)
+        base = convert_srgb_to_oklch(accent)
         _log.info("%s accent %s  L=%.2f C=%.3f H=%.0f", _format_swatch(accent), _format_hex(accent), base.lightness, base.chroma, base.hue)
         palettes = {dark: _build_palette(base, tuning, dark=dark) for dark in (True, False)}
         for dark, palette in palettes.items():
@@ -200,51 +170,8 @@ def _show_palette(palette: dict[str, tuple[Oklch, Rgb]], *, dark: bool) -> None:
     _log.info(")")
 
 
-def _convert_srgb_to_oklch(rgb: Rgb) -> Oklch:
-    linear = (_linearize_channel(rgb[0]), _linearize_channel(rgb[1]), _linearize_channel(rgb[2]))
-    lms = _multiply_matrix(_LINEAR_TO_LMS, linear)
-    lightness, a, b = _multiply_matrix(_LMS_TO_LAB, (math.cbrt(lms[0]), math.cbrt(lms[1]), math.cbrt(lms[2])))
-    return Oklch(lightness, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360)
-
-
-def _convert_oklch_to_linear(color: Oklch) -> Rgb:
-    hue = math.radians(color.hue)
-    lms = _multiply_matrix(_LAB_TO_LMS, (color.lightness, color.chroma * math.cos(hue), color.chroma * math.sin(hue)))
-    return _multiply_matrix(_LMS_TO_LINEAR, (lms[0] ** 3, lms[1] ** 3, lms[2] ** 3))
-
-
-def clamp_oklch_to_srgb(color: Oklch) -> Rgb:
-    if not _is_in_srgb_gamut(linear := _convert_oklch_to_linear(color)):
-        low, high = 0.0, color.chroma
-        for _ in range(_GAMUT_STEPS):
-            middle = (low + high) / 2
-            low, high = (middle, high) if _is_in_srgb_gamut(_convert_oklch_to_linear(replace(color, chroma=middle))) else (low, middle)
-        linear = _convert_oklch_to_linear(replace(color, chroma=low))
-    return (_encode_channel(linear[0]), _encode_channel(linear[1]), _encode_channel(linear[2]))
-
-
-def _is_in_srgb_gamut(linear: Rgb) -> bool:
-    return all(-_GAMUT_EPSILON <= channel <= 1 + _GAMUT_EPSILON for channel in linear)
-
-
-def _multiply_matrix(matrix: Matrix, vector: Rgb) -> Rgb:
-    x, y, z = (sum(weight * value for weight, value in zip(row, vector, strict=True)) for row in matrix)
-    return x, y, z
-
-
-def _linearize_channel(channel: float) -> float:
-    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
-
-
-def _encode_channel(channel: float) -> float:
-    channel = min(max(channel, 0.0), 1.0)
-    return channel * 12.92 if channel <= 0.0031308 else 1.055 * channel ** (1 / 2.4) - 0.055
-
-
 def _measure_contrast(first: Rgb, second: Rgb) -> float:
-    luminances = sorted(
-        sum(weight * _linearize_channel(channel) for weight, channel in zip(_LUMINANCE_WEIGHTS, rgb, strict=True)) for rgb in (first, second)
-    )
+    luminances = sorted(measure_relative_luminance(rgb) for rgb in (first, second))
     return (luminances[1] + 0.05) / (luminances[0] + 0.05)
 
 

@@ -1,7 +1,7 @@
 import hashlib
 from typing import Final
 
-from forenzo.core.shared.model import HsvColor
+from forenzo.gui.color.model import HsvColor
 from forenzo.gui.identicon.constants import (
     GRID_SIZE,
     HUE_JITTER,

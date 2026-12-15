@@ -3,7 +3,7 @@ from typing import Final, override
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QPainter
 
-from forenzo.core.shared.model import HsvColor
+from forenzo.gui.color.model import HsvColor
 from forenzo.gui.identicon.constants import CORNER_OFFSETS, CORNER_START_DEGREES, GRID_SIZE, PIE_ANGLE_SCALE, QUARTER_DEGREES
 from forenzo.gui.identicon.derive import derive_identicon_spec, get_wrapped_corners
 from forenzo.gui.identicon.paint import convert_hsv_color

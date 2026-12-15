@@ -4,8 +4,8 @@ from functools import lru_cache
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter, QPainterPath, QPen
 
-from forenzo.core.shared.contrast import pick_contrast_text_tone
-from forenzo.core.shared.model import HsvColor, TextTone
+from forenzo.gui.color.contrast import pick_contrast_text_tone
+from forenzo.gui.color.model import HsvColor, TextTone
 from forenzo.gui.identicon.constants import GLYPH_SIZE_FRACTION, IDENTICON_CACHE_SIZE, SUPERSAMPLE_FACTOR
 from forenzo.gui.identicon.style import IdenticonStyle
 from forenzo.gui.theme.current import current_theme
@@ -48,11 +48,6 @@ def render_glyph_identicon_image(
 def render_glyph_tile_image(color: HsvColor, glyph: str | None, size: int, radius: float, pixel_ratio: float) -> QImage:
     base = _paint_identicon_image(lambda painter: painter.fillRect(QRectF(0, 0, 1, 1), convert_hsv_color(color)), size, radius, pixel_ratio)
     return base if glyph is None else _paint_glyph_on_image(base, glyph, color, size)
-
-
-def parse_hsv_color(text: str) -> HsvColor:
-    color = QColor(text)
-    return HsvColor(max(color.hsvHueF(), 0.0), color.hsvSaturationF(), color.valueF())
 
 
 def _paint_glyph_on_image(base: QImage, glyph: str, background: HsvColor, size: int) -> QImage:
