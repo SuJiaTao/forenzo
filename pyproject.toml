@@ -7,6 +7,7 @@ dependencies = [
     "pyside6-essentials~=6.12.1",
     "nostr-sdk==0.45.2",
     "qasync~=0.28.0",
+    "numpy~=2.5.5",
 ]
 
 [project.scripts]
