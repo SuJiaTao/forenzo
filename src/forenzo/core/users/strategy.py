@@ -1,0 +1,131 @@
+import json
+import logging
+from collections.abc import Collection
+from typing import cast, override
+
+import nostr_sdk as ns
+
+from forenzo.core.fetch.constants import NOTE_KIND, PROFILE_KIND, SAMPLE_WINDOW_S
+from forenzo.core.fetch.model import SampleStrategy, SlotWaiter
+from forenzo.core.fetch.sample import build_recent_filter
+from forenzo.core.network.relay_reader import RelayReader
+from forenzo.core.relays.model import CrawlConfig, ListKind, RelayUrl
+from forenzo.core.shared.keys import PubkeyHex, read_pubkey_hex
+from forenzo.core.users.constants import NOTES_PER_RELAY, UNRESOLVED_NOTES_PER_AUTHOR
+from forenzo.core.users.model import UnresolvedAuthor
+
+_log = logging.getLogger(__name__)
+
+
+class UserSampleStrategy(SampleStrategy):
+    def __init__(self, window_s: int, page_size: int, page_timeout_s: float) -> None:
+        self._note_query = build_recent_filter((NOTE_KIND,), window_s, page_size)
+        self._page_timeout_s = page_timeout_s
+        self._seen_notes: dict[PubkeyHex, tuple[RelayUrl, list[str]]] = {}
+        self._profiled_authors: set[PubkeyHex] = set()
+        self._listed_authors: set[PubkeyHex] = set()
+        self._bot_authors: set[PubkeyHex] = set()
+
+    @override
+    async def fetch_relay_samples(self, url: RelayUrl, reader: RelayReader, wait_for_slot: SlotWaiter) -> tuple[list[ns.Event], str | None]:
+        await wait_for_slot()
+        notes, note_error = await reader.fetch_event_page(self._note_query, self._page_timeout_s)
+        authors = {read_pubkey_hex(note.author()): note.author() for note in notes}
+        if not authors:
+            return [], note_error
+        self._record_author_notes(url, notes)
+        await wait_for_slot()
+        profile_query = ns.Filter().kinds([ns.Kind(PROFILE_KIND)]).authors(list(authors.values()))
+        profiles, profile_error = await reader.fetch_event_page(profile_query, self._page_timeout_s)
+        newest = _select_newest_profiles(profiles)
+        resolved = self._record_author_profiles(newest)
+        unresolved = len(authors.keys() - {read_pubkey_hex(profile.author()) for profile in newest})
+        relay_lists: list[ns.Event] = []
+        if resolved:
+            await wait_for_slot()
+            list_query = ns.Filter().kinds([ns.Kind(kind) for kind in ListKind]).authors([profile.author() for profile in resolved])
+            list_events, _ = await reader.fetch_event_page(list_query, self._page_timeout_s)
+            relay_lists = _select_newest_relay_lists(list_events)
+        self._record_author_relay_lists(relay_lists)
+        _log.info(
+            "%s: %d authors, %d unresolved, %d declared bots, %d relay lists",
+            url,
+            len(authors),
+            unresolved,
+            len(newest) - len(resolved),
+            len(relay_lists),
+        )
+        return resolved + relay_lists, profile_error or note_error
+
+    def find_author_relay(self, author: PubkeyHex) -> RelayUrl:
+        return self._seen_notes[author][0]
+
+    def find_missing_authors(self) -> list[PubkeyHex]:
+        return [
+            author
+            for author in self._seen_notes
+            if author not in self._profiled_authors or (author not in self._listed_authors and author not in self._bot_authors)
+        ]
+
+    def find_unresolved_authors(self, hydrated_profiles: Collection[PubkeyHex]) -> tuple[UnresolvedAuthor, ...]:
+        return tuple(
+            UnresolvedAuthor(author, url, tuple(note_jsons))
+            for author, (url, note_jsons) in self._seen_notes.items()
+            if note_jsons and author not in self._profiled_authors and author not in hydrated_profiles
+        )
+
+    def _record_author_notes(self, url: RelayUrl, notes: list[ns.Event]) -> None:
+        for note in notes:
+            note_jsons = self._seen_notes.setdefault(read_pubkey_hex(note.author()), (url, []))[1]
+            if len(note_jsons) < UNRESOLVED_NOTES_PER_AUTHOR and note.verify():
+                note_jsons.append(note.as_json())
+
+    def _record_author_profiles(self, profiles: list[ns.Event]) -> list[ns.Event]:
+        resolved: list[ns.Event] = []
+        for profile in profiles:
+            author = read_pubkey_hex(profile.author())
+            self._profiled_authors.add(author)
+            if _read_profile_object(profile).get("bot") is True:
+                self._bot_authors.add(author)
+            else:
+                resolved.append(profile)
+        return resolved
+
+    def _record_author_relay_lists(self, relay_lists: list[ns.Event]) -> None:
+        self._listed_authors.update(read_pubkey_hex(event.author()) for event in relay_lists if event.kind().as_u16() == ListKind.RELAY_LIST)
+
+    @override
+    def read_sample_key(self, event: ns.Event) -> PubkeyHex:
+        return read_pubkey_hex(event.author())
+
+
+def build_user_sample_strategy(crawl: CrawlConfig) -> UserSampleStrategy:
+    return UserSampleStrategy(SAMPLE_WINDOW_S, NOTES_PER_RELAY, crawl.page_timeout_s)
+
+
+def _select_newest_profiles(profiles: list[ns.Event]) -> list[ns.Event]:
+    newest: dict[PubkeyHex, ns.Event] = {}
+    for profile in profiles:
+        author = read_pubkey_hex(profile.author())
+        current = newest.get(author)
+        if _read_profile_object(profile) and (current is None or profile.created_at().as_secs() > current.created_at().as_secs()):
+            newest[author] = profile
+    return list(newest.values())
+
+
+def _select_newest_relay_lists(events: list[ns.Event]) -> list[ns.Event]:
+    newest: dict[tuple[PubkeyHex, int], ns.Event] = {}
+    for event in events:
+        key = (read_pubkey_hex(event.author()), event.kind().as_u16())
+        current = newest.get(key)
+        if current is None or event.created_at().as_secs() > current.created_at().as_secs():
+            newest[key] = event
+    return list(newest.values())
+
+
+def _read_profile_object(profile: ns.Event) -> dict[str, object]:
+    try:
+        content: object = json.loads(profile.content())
+    except json.JSONDecodeError:
+        return {}
+    return cast(dict[str, object], content) if isinstance(content, dict) else {}

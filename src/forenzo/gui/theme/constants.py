@@ -1,0 +1,28 @@
+from typing import Final
+
+BORDER_RADIUS: Final = 4
+LAYOUT_GAP: Final = 4
+BUTTON_PADDING: Final = "4px 12px"
+HEADER_HEIGHT: Final = 28
+START_BUTTON_WIDTH: Final = 150
+LIST_ITEM_PADDING: Final = 2
+SCROLL_BAR_WIDTH: Final = 12
+SCROLL_BAR_GAP: Final = 2
+SCROLL_HANDLE_MIN_LENGTH: Final = 24
+COMBO_ARROW_WIDTH: Final = 4
+COMBO_ARROW_HEIGHT: Final = 5
+COMBO_DROP_DOWN_WIDTH: Final = 20
+TEXT_VIEW_OBJECT_NAME: Final = "wrappingText"
+CARD_BORDER_WIDTH: Final = 2
+CARD_BORDER_RADIUS: Final = 8
+CARD_PADDING: Final = 8
+CARD_SPACING: Final = 12
+IDENTICON_OBJECT_NAME: Final = "identicon"
+FIELD_TABLE_OBJECT_NAME: Final = "fieldTable"
+NAME_COLOR_STYLE: Final = "color: {color};"
+CARD_OBJECT_NAME: Final = "card"
+PAGE_BAR_OBJECT_NAME: Final = "pageBar"
+PAGE_BUTTON_OBJECT_NAME: Final = "pageButton"
+UNUSABLE_HUE_SHIFT: Final = (-25 / 360, 20 / 360)
+UNUSABLE_SATURATION_SCALE: Final = (0.6, 1.0)
+UNUSABLE_VALUE_SCALE: Final = (1.0, 1.5)
